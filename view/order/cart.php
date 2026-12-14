@@ -82,18 +82,13 @@ require BASE_PATH.'/view/partials/header.php';
     <aside class="ec-summary">
       <h2>Ringkasan pesanan</h2>
       <div class="ec-summary-row"><span>Subtotal</span><strong><?=rupiah($subtotal)?></strong></div>
-      <div class="ec-summary-row"><span>Ongkir</span><strong>Dihitung saat checkout</strong></div>
+      <div class="ec-summary-row"><span>Ongkir</span><strong>Dikonfirmasi admin</strong></div>
       <div class="ec-summary-row"><span>Voucher</span><strong>Dipakai saat checkout</strong></div>
       <div class="ec-summary-total"><span>Total sementara</span><strong><?=rupiah($subtotal)?></strong></div>
       <a class="ec-btn ec-btn-dark ec-btn-block" href="<?=APP_URL?>/index.php?r=order/checkout">Lanjut checkout <?= icon('arrow-right') ?></a>
-      <div class="ec-summary-note">Harga sudah termasuk pajak. Ongkir final untuk delivery dikonfirmasi owner sebelum QRIS dibuat.</div>
+      <div class="ec-summary-note">Harga sudah termasuk pajak. Ongkir final untuk delivery dikonfirmasi admin sebelum gambar QRIS ditampilkan.</div>
       <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--c-line);font-size:.74rem;color:var(--c-muted);display:flex;gap:8px;align-items:flex-start">
-        <?= icon('clock') ?><span>Jam buka <?=e($settings['jam_buka'] ?? '10.00 - 22.00')?>. Pesanan delivery maksimal <?=e(rtrim(rtrim(number_format((float)($settings['batas_jarak_km'] ?? 10),
-2,
-'.',
-''),
-'0'),
-'.'))?> km dari warung.</span>
+        <?= icon('clock') ?><span><?=e(StoreLocationRules::hours($settings))?>. Ongkir delivery dikonfirmasi admin berdasarkan link lokasi.</span>
       </div>
     </aside>
   </div>

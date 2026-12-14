@@ -76,7 +76,7 @@ require BASE_PATH.'/view/partials/header.php';
         <?php foreach($messages as $m): $me=$m['pengirim']==='PELANGGAN';
 ?>
           <div class="ec-msg <?=$me?'me':''?>" data-message-id="<?=(int)$m['id']?>">
-            <div class="ec-msg-bubble"><?=nl2br(e($m['isi']))?></div>
+            <div class="ec-msg-bubble"><?=chat_message_html((string)$m['isi'])?></div>
             <small><?=date('H:i',
 strtotime($m['created_at']))?><?= $me && !empty($m['dibaca_admin_at']) ? ' · Dibaca' : '' ?></small>
           </div>

@@ -1,12 +1,10 @@
 <?php
 $tab = $tab ?? 'pengeluaran';
 $titles = ['pengeluaran'=>'Pengeluaran',
-'toko'=>'Toko & Ongkir',
 'meja'=>'No. Meja'];
-$title = $title ?? ($titles[$tab] ?? 'Operasional');
+$title = $titles[$tab] ?? 'Operasional';
 require BASE_PATH.'/view/partials/header.php';
 $isExpense = $tab === 'pengeluaran';
-$isStore = $tab === 'toko';
 $activeCount = 0;
 $totalTables = count($tables ?? []);
 foreach ($tables ?? [] as $t) if ((int)$t['status_aktif'] === 1) $activeCount++;
@@ -16,25 +14,10 @@ $expenseSummary = $expenseSummary ?? ['jumlah'=>0,
 $expenses = $expenses ?? [];
 $expenseCategories = $expenseCategories ?? [];
 $editExpense = $editExpense ?? null;
-$storeSettings = $storeSettings ?? [];
 $topCategory = $expenseSummary['kategori'][0] ?? null;
-$baseFare = (float)($storeSettings['ongkir_dasar'] ?? 10000);
-$baseKm = max(0, (float)($storeSettings['jarak_dasar_km'] ?? 1));
-$per500 = (float)($storeSettings['tarif_per_500m'] ?? 2000);
-$maxKm = (float)($storeSettings['batas_jarak_km'] ?? 10);
-$sampleKm = 2.3;
-$sampleSteps = (int)ceil(max(0, $sampleKm - $baseKm) / 0.5);
-$sampleTotal = $baseFare + ($sampleSteps * $per500);
-function ops_distance(?float $km): string {
-    return rtrim(rtrim(number_format((float)$km, 2, ',', '.'), '0'), ',');
-}
 ?>
 <div class="admin-content">
-  <nav class="admin-tabs" aria-label="Operasional warung">
-    <a class="admin-tab <?= $isExpense ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=admin/operations&tab=pengeluaran" <?= $isExpense ? 'aria-current="page"' : '' ?>>Pengeluaran</a>
-    <a class="admin-tab <?= $isStore ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=admin/operations&tab=toko" <?= $isStore ? 'aria-current="page"' : '' ?>>Toko &amp; Ongkir</a>
-    <a class="admin-tab <?= $tab === 'meja' ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=admin/operations&tab=meja" <?= $tab === 'meja' ? 'aria-current="page"' : '' ?>>No. Meja</a>
-  </nav>
+
 
   <?php if($msg=flash('success')): ?><div class="alert alert-success ops-alert"><?=e($msg)?></div><?php endif;
 ?>
@@ -62,11 +45,9 @@ function ops_distance(?float $km): string {
 
     <section class="panel-card">
       <div class="panel-header">
-        <div><span class="eyebrow">Kas keluar</span><h2 class="section-title mb-0">Riwayat pengeluaran</h2><p class="text-muted-custom mb-0">Gas, listrik, gaji, bahan, dan biaya lain otomatis mengurangi laba pada laporan Keuangan. Pembelian bahan baku tercatat otomatis dari tab Produk &amp; Stok → Stok Bahan Baku.</p></div>
+        <div><span class="eyebrow">Kas keluar</span><h2 class="section-title mb-0">Riwayat pengeluaran</h2><p class="text-muted-custom mb-0">Catatan pengeluaran masuk otomatis ke laporan Keuangan.</p></div>
         <div class="d-flex gap-2 flex-wrap">
-          <?php if($editExpense): ?><a class="btn btn-secondary-soft" href="<?=APP_URL?>/index.php?r=admin/operations&tab=pengeluaran">Batalkan edit</a><?php endif;
-?>
-          <button type="button" class="btn btn-primary" data-modal-open="#crudModal-expenseForm"><?= icon($editExpense ? 'edit' : 'plus') ?> <?= $editExpense ? 'Edit Pengeluaran' : 'Catat Pengeluaran' ?></button>
+          <button type="button" class="btn btn-primary" data-modal-open="#crudModal-expenseForm"><?= icon('plus') ?> Catat Pengeluaran</button>
         </div>
       </div>
       <div class="admin-table-toolbar">
@@ -91,10 +72,16 @@ function ops_distance(?float $km): string {
               <td><?=e($x['keterangan'] ?: '—')?></td>
               <td><?=e($x['bukti'] ?: '—')?></td>
               <td><small><?=e($x['created_by'] ?: 'admin')?></small></td>
-              <td class="text-end"><strong>− <?=rupiah($x['jumlah'])?></strong></td>
+              <td class="text-end"><strong>- <?=rupiah($x['jumlah'])?></strong></td>
               <td class="text-end" style="white-space:nowrap">
                 <div class="table-actions">
-                  <a class="btn btn-sm btn-secondary-soft" href="<?=APP_URL?>/index.php?r=admin/operations&tab=pengeluaran&edit_expense=<?=$x['id']?>">Edit</a>
+                  <button type="button" class="btn btn-sm btn-secondary-soft" data-edit-expense aria-haspopup="dialog"
+                    data-id="<?=(int)$x['id']?>"
+                    data-date="<?=e(substr((string)$x['tanggal'],0,10))?>"
+                    data-category="<?=e($x['kategori'])?>"
+                    data-amount="<?=e((string)$x['jumlah'])?>"
+                    data-proof="<?=e($x['bukti'] ?? '')?>"
+                    data-description="<?=e($x['keterangan'] ?? '')?>">Edit</button>
                   <form method="post" action="<?=APP_URL?>/index.php?r=admin/delete-expense" data-confirm="Hapus pengeluaran ini? Laporan laba/rugi ikut menyesuaikan."><?=csrf_field()?><input type="hidden" name="id" value="<?=$x['id']?>"><button class="btn btn-sm btn-outline-danger" type="submit">Hapus</button></form>
                 </div>
               </td>
@@ -106,73 +93,19 @@ function ops_distance(?float $km): string {
       </div>
     </section>
 
-    <form id="expenseForm" method="post" action="<?=APP_URL?>/index.php?r=admin/save-expense" data-crud-toggle data-crud-no-trigger data-crud-label="<?= $editExpense ? 'Edit Pengeluaran' : 'Catat Pengeluaran' ?>" class="row g-3">
+    <form id="expenseForm" method="post" action="<?=APP_URL?>/index.php?r=admin/save-expense" data-crud-toggle data-crud-no-trigger data-crud-label="Catat Pengeluaran" class="row g-3">
       <?=csrf_field()?>
-      <?php if($editExpense): ?><input type="hidden" name="id" value="<?=(int)$editExpense['id']?>"><?php endif;
-?>
-      <div class="col-md-4"><label class="form-label">Tanggal <span class="required-mark">*</span></label><input class="form-control" type="date" name="tanggal" required value="<?=e($editExpense['tanggal'] ?? date('Y-m-d'))?>"></div>
-      <div class="col-md-4"><label class="form-label">Kategori <span class="required-mark">*</span></label><input class="form-control" name="kategori" list="expenseCategories" required maxlength="80" placeholder="Gas, listrik, gaji…" value="<?=e($editExpense['kategori'] ?? '')?>">
+      <input type="hidden" name="id" id="expenseId" value="">
+      <div class="col-md-4"><label class="form-label">Tanggal <span class="required-mark">*</span></label><input class="form-control" type="date" name="tanggal" required value="<?=date('Y-m-d')?>"></div>
+      <div class="col-md-4"><label class="form-label">Kategori <span class="required-mark">*</span></label><input class="form-control" name="kategori" list="expenseCategories" required maxlength="80" placeholder="Gas, listrik, gaji…" value="">
         <datalist id="expenseCategories"><?php foreach($expenseCategories as $c): ?><option value="<?=e($c)?>"><?php endforeach;
 ?><option value="Gas"><option value="Listrik"><option value="Air"><option value="Gaji"><option value="Bahan Baku"><option value="Kemasan"><option value="Transportasi"><option value="Lainnya"></datalist>
       </div>
-      <div class="col-md-4"><label class="form-label">Jumlah (Rp) <span class="required-mark">*</span></label><input class="form-control" type="number" name="jumlah" min="1" step="1" required value="<?= $editExpense ? (float)$editExpense['jumlah'] : '' ?>"></div>
-      <div class="col-md-6"><label class="form-label">Bukti <span class="label-optional">(opsional)</span></label><input class="form-control" name="bukti" maxlength="255" placeholder="No. nota / tautan" value="<?=e($editExpense['bukti'] ?? '')?>"></div>
-      <div class="col-md-6"><label class="form-label">Keterangan</label><input class="form-control" name="keterangan" maxlength="255" placeholder="Contoh: Isi ulang gas 3 kg dapur" value="<?=e($editExpense['keterangan'] ?? '')?>"></div>
-      <div class="col-12 form-actions"><button class="btn btn-primary" type="submit"><?= $editExpense ? 'Simpan Perubahan' : 'Catat Pengeluaran' ?></button><button type="button" class="btn btn-secondary-soft" data-modal-close>Batal</button></div>
+      <div class="col-md-4"><label class="form-label">Jumlah (Rp) <span class="required-mark">*</span></label><input class="form-control" type="number" name="jumlah" min="0.01" max="9999999999.99" step="0.01" required value=""></div>
+      <div class="col-md-6"><label class="form-label">Bukti <span class="label-optional">(opsional)</span></label><input class="form-control" name="bukti" maxlength="255" placeholder="No. nota / tautan" value=""></div>
+      <div class="col-md-6"><label class="form-label">Keterangan</label><input class="form-control" name="keterangan" maxlength="255" placeholder="Contoh: Isi ulang gas 3 kg dapur" value=""></div>
+      <div class="col-12 form-actions"><button class="btn btn-primary" type="submit">Catat Pengeluaran</button><button type="button" class="btn btn-secondary-soft" data-modal-close>Batal</button></div>
     </form>
-
-  <?php elseif($isStore): ?>
-    <div class="stat-grid mb-3">
-      <div class="stat-card">
-        <span class="stat-label">Ongkir Dasar</span>
-        <span class="stat-value" style="font-size:1.35rem"><?=rupiah($baseFare)?></span>
-        <span class="stat-note">Untuk <?=ops_distance($baseKm)?> km pertama.</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Tarif Tambahan</span>
-        <span class="stat-value" style="font-size:1.35rem"><?=rupiah($per500)?></span>
-        <span class="stat-note">Setiap 500 m berikutnya.</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Batas Jangkauan</span>
-        <span class="stat-value"><?=ops_distance($maxKm)?> km</span>
-        <span class="stat-note">Alamat di luar jarak ini ditolak.</span>
-      </div>
-    </div>
-
-    <section class="panel-card">
-      <div class="panel-header"><div><span class="eyebrow">Pengaturan toko</span><h2 class="section-title mb-0">Titik warung &amp; aturan ongkir</h2><p class="text-muted-custom mb-0">Ongkir dihitung server-side dari jarak garis lurus (haversine) titik toko ke titik alamat pelanggan.</p></div></div>
-      <form method="post" action="<?=APP_URL?>/index.php?r=admin/save-store" class="admin-form">
-        <?=csrf_field()?>
-        <div class="form-section-title">Identitas toko</div>
-        <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">Nama toko <span class="required-mark">*</span></label><input class="form-control" name="nama_toko" required maxlength="150" value="<?=e($storeSettings['nama_toko'] ?? 'Warung Maem Jadoel')?>"></div>
-          <div class="col-md-6"><label class="form-label">Jam buka</label><input class="form-control" name="jam_buka" maxlength="80" placeholder="10.00 - 22.00" value="<?=e($storeSettings['jam_buka'] ?? '')?>"></div>
-          <div class="col-12"><label class="form-label">Alamat toko</label><input class="form-control" name="alamat" maxlength="255" value="<?=e($storeSettings['alamat'] ?? '')?>"></div>
-        </div>
-
-        <div class="form-section-title">Lokasi peta</div>
-        <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">Latitude</label><input class="form-control" name="latitude" type="number" step="0.0000001" required value="<?=e((string)($storeSettings['latitude'] ?? -6.4024840))?>"></div>
-          <div class="col-md-6"><label class="form-label">Longitude</label><input class="form-control" name="longitude" type="number" step="0.0000001" required value="<?=e((string)($storeSettings['longitude'] ?? 106.7942430))?>"></div>
-        </div>
-
-        <div class="form-section-title">Aturan ongkir</div>
-        <div class="row g-3">
-          <div class="col-md-3"><label class="form-label">Ongkir dasar (Rp)</label><input class="form-control" type="number" name="ongkir_dasar" min="0" step="500" required value="<?=e((string)($storeSettings['ongkir_dasar'] ?? 10000))?>"></div>
-          <div class="col-md-3"><label class="form-label">Jarak dasar (km)</label><input class="form-control" type="number" name="jarak_dasar_km" min="0" step="0.1" required value="<?=e((string)($storeSettings['jarak_dasar_km'] ?? 1))?>"></div>
-          <div class="col-md-3"><label class="form-label">Tarif / 500 m (Rp)</label><input class="form-control" type="number" name="tarif_per_500m" min="0" step="500" required value="<?=e((string)($storeSettings['tarif_per_500m'] ?? 2000))?>"></div>
-          <div class="col-md-3"><label class="form-label">Batas jarak (km)</label><input class="form-control" type="number" name="batas_jarak_km" min="0" step="0.5" required value="<?=e((string)($storeSettings['batas_jarak_km'] ?? 10))?>"></div>
-          <div class="col-12"><label class="form-label">Catatan</label><textarea class="form-control" name="catatan" rows="2" maxlength="500" placeholder="Contoh: pengantaran hanya sampai pukul 21.30"><?=e($storeSettings['catatan'] ?? '')?></textarea></div>
-        </div>
-
-        <div class="form-actions"><button class="btn btn-primary" type="submit">Simpan Pengaturan</button></div>
-      </form>
-      <div class="admin-note">
-        <strong>Contoh hitung ongkir</strong>
-        <p>Jarak <?=ops_distance($sampleKm)?> km → <?=rupiah($baseFare)?> + (<?=$sampleSteps?> × <?=rupiah($per500)?>) = <strong><?=rupiah($sampleTotal)?></strong>. Ongkir tetap <em>estimasi</em> sampai owner mengonfirmasi nominal final di papan Pesanan.</p>
-      </div>
-    </section>
 
   <?php else: ?>
     <div class="stat-grid mb-3">
@@ -208,13 +141,13 @@ function ops_distance(?float $km): string {
 ?>
             <tr>
               <td><strong>Meja <?=e($t['nomor_meja'])?></strong></td>
-              <td><span class="status-chip <?=$active?'status-selesai':'status-dibatalkan'?>"><?=$active?'Aktif':'Nonaktif'?></span></td>
+              <td><span class="status-chip <?=!empty($t['sedang_digunakan'])?'status-diproses':($active?'status-selesai':'status-dibatalkan')?>"><?=!empty($t['sedang_digunakan'])?'Sedang Digunakan':($active?'Tersedia':'Nonaktif')?></span></td>
               <td><?=e(date('d M Y', strtotime($t['created_at'])))?></td>
               <td class="text-end">
                 <div class="table-actions">
-                  <button type="button" class="btn btn-sm btn-secondary-soft" data-edit-table data-id="<?=(int)$t['id']?>" data-nomor="<?=e($t['nomor_meja'])?>">Edit</button>
-                  <form method="post" action="<?=APP_URL?>/index.php?r=admin/toggle-table"><?=csrf_field()?><input type="hidden" name="id" value="<?=$t['id']?>"><button class="btn btn-sm btn-outline-secondary" type="submit"><?= $active ? 'Nonaktifkan' : 'Aktifkan' ?></button></form>
-                  <form method="post" action="<?=APP_URL?>/index.php?r=admin/delete-table" data-confirm="Hapus meja ini? Riwayat transaksi tetap aman, tetapi transaksi lama tidak lagi menampilkan nomor meja."><?=csrf_field()?><input type="hidden" name="id" value="<?=$t['id']?>"><button class="btn btn-sm btn-outline-danger" type="submit">Hapus</button></form>
+                  <button type="button" class="btn btn-sm btn-secondary-soft" data-edit-table data-id="<?=(int)$t['id']?>" data-nomor="<?=e($t['nomor_meja'])?>" <?=!empty($t['sedang_digunakan'])?'disabled title="Meja sedang digunakan"':''?>>Edit</button>
+                  <form method="post" action="<?=APP_URL?>/index.php?r=admin/toggle-table"><?=csrf_field()?><input type="hidden" name="id" value="<?=$t['id']?>"><button class="btn btn-sm btn-outline-secondary" type="submit" <?=!empty($t['sedang_digunakan'])?'disabled title="Meja sedang digunakan"':''?>><?= $active ? 'Nonaktifkan' : 'Aktifkan' ?></button></form>
+                  <form method="post" action="<?=APP_URL?>/index.php?r=admin/delete-table" data-confirm="Hapus meja ini? Meja yang sedang dipakai pesanan aktif tidak dapat dihapus."><?=csrf_field()?><input type="hidden" name="id" value="<?=$t['id']?>"><button class="btn btn-sm btn-outline-danger" type="submit" <?=!empty($t['sedang_digunakan'])?'disabled title="Meja sedang digunakan"':''?>>Hapus</button></form>
                 </div>
               </td>
             </tr>
@@ -227,14 +160,14 @@ function ops_distance(?float $km): string {
 
     <form id="tableCreate" method="post" action="<?=APP_URL?>/index.php?r=admin/add-table" data-crud-toggle data-crud-no-trigger data-crud-label="Tambah Meja" class="row g-3">
       <?=csrf_field()?>
-      <div class="col-12"><label class="form-label">Nomor / nama meja <span class="required-mark">*</span></label><input class="form-control" name="nomor_meja" placeholder="Contoh: 5 atau Teras 1" required></div>
+      <div class="col-12"><label class="form-label">Nomor / nama meja <span class="required-mark">*</span></label><input class="form-control" name="nomor_meja" maxlength="30" placeholder="Contoh: 5 atau Teras 1" required></div>
       <div class="col-12 form-actions"><button class="btn btn-primary" type="submit">Simpan Meja</button><button type="button" class="btn btn-secondary-soft" data-modal-close>Batal</button></div>
     </form>
 
     <form id="tableEdit" method="post" action="<?=APP_URL?>/index.php?r=admin/edit-table" data-crud-toggle data-crud-no-trigger data-crud-label="Edit Meja" class="row g-3">
       <?=csrf_field()?>
       <input type="hidden" name="id" id="tableEditId">
-      <div class="col-12"><label class="form-label">Nomor / nama meja <span class="required-mark">*</span></label><input class="form-control" name="nomor_meja" id="tableEditNomor" required></div>
+      <div class="col-12"><label class="form-label">Nomor / nama meja <span class="required-mark">*</span></label><input class="form-control" name="nomor_meja" maxlength="30" id="tableEditNomor" required></div>
       <div class="col-12 form-actions"><button class="btn btn-primary" type="submit">Simpan Perubahan</button><button type="button" class="btn btn-secondary-soft" data-modal-close>Batal</button></div>
     </form>
   <?php endif;
@@ -251,10 +184,37 @@ document.addEventListener('click',function(event){
   if(numberField) numberField.value=button.dataset.nomor||'';
   if(window.WMJ) WMJ.modal.open('#crudModal-tableEdit');
 });
-<?php if($isExpense && $editExpense): ?>
-window.addEventListener('load',function(){
-  if(window.WMJ) WMJ.modal.open('#crudModal-expenseForm');
-});
+<?php if($isExpense): ?>
+(function(){
+  const form=document.getElementById('expenseForm');
+  if(!form) return;
+  const getModal=()=>document.getElementById('crudModal-expenseForm');
+  const field=name=>form.querySelector('[name="'+name+'"]');
+  const title=()=>getModal()?.querySelector('#crudModal-expenseForm-title');
+  const submit=form.querySelector('button[type="submit"]');
+  document.addEventListener('click',function(event){
+    const button=event.target.closest('[data-edit-expense]');
+    if(!button) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    form.reset();
+    if(field('id')) field('id').value=button.dataset.id||'';
+    if(field('tanggal')) field('tanggal').value=button.dataset.date||'';
+    if(field('kategori')) field('kategori').value=button.dataset.category||'';
+    if(field('jumlah')) field('jumlah').value=button.dataset.amount||'';
+    if(field('bukti')) field('bukti').value=button.dataset.proof||'';
+    if(field('keterangan')) field('keterangan').value=button.dataset.description||'';
+    if(title()) title().textContent='Edit Pengeluaran';
+    if(submit) submit.textContent='Simpan Perubahan';
+    const modal=getModal();
+    if(window.WMJ && modal) window.WMJ.modal.open(modal);
+  });
+  document.addEventListener('wmj:hidden',function(event){
+    if(event.target?.id!=='crudModal-expenseForm') return;
+    if(title()) title().textContent='Catat Pengeluaran';
+    if(submit) submit.textContent='Catat Pengeluaran';
+  });
+})();
 <?php endif;
 ?>
 </script>

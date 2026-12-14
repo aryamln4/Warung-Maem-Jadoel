@@ -1,72 +1,219 @@
-<?php $title='Dashboard Admin';
+<?php
+$title = 'Dashboard';
 require BASE_PATH.'/view/partials/header.php';
+$money = static fn($value) => 'Rp '.number_format((float)$value, 0, ',', '.');
+$todayFinance = $todayFinance ?? [];
+$financialSummary = $financialSummary ?? [];
+$statusCounts = $statusCounts ?? ['masuk'=>0,'diterima'=>0,'proses'=>0,'siap'=>0];
+$lowStockProducts = $lowStockProducts ?? [];
+$outOfStockMaterials = $outOfStockMaterials ?? [];
+$expiredIngredients = $expiredIngredients ?? [];
+$topProducts = $topProducts ?? [];
+$openNotif = $openNotif ?? [];
+$dashboardDataWarnings = $dashboardDataWarnings ?? [];
+$chartRows = $chartRows ?? [];
+$chartMax = max(1.0, (float)($chartMax ?? 1));
+$rangeDays = (int)($rangeDays ?? 7);
+$pendingDeliveryCount = (int)($pendingDeliveryCount ?? 0);
+$todayTransactionCount = (int)($todayTransactionCount ?? 0);
+$rangeTransactionCount = (int)($rangeTransactionCount ?? 0);
+$period = $period ?? '7hari';
+$periodLabel = $periodLabel ?? '7 hari terakhir';
+$from = $from ?? date('Y-m-d');
+$to = $to ?? date('Y-m-d');
+$attentionCount = (int)($attentionCount ?? 0);
+$lowStockCount = (int)($lowStockCount ?? 0);
+$outOfStockIngredientCount = (int)($outOfStockIngredientCount ?? 0);
+$expiredIngredientCount = (int)($expiredIngredientCount ?? 0);
+$runningCount = (int)$statusCounts['diterima'] + (int)$statusCounts['proses'] + (int)$statusCounts['siap'];
 ?>
-<div class="admin-content">
-    <div class="stat-grid dashboard-stat-grid mb-4">
-    <article class="stat-card"><span class="stat-label">Pendapatan Hari Ini</span><strong class="stat-value">Rp <?=number_format($sales,
-0,
-',',
-'.')?></strong><span class="stat-note">Transaksi selesai hari ini</span></article>
-    <article class="stat-card"><span class="stat-label">Total Transaksi Hari Ini</span><strong class="stat-value"><?=$transactionCount?></strong><span class="stat-note">Transaksi selesai hari ini</span></article>
-    <article class="stat-card"><span class="stat-label">Jumlah Pelanggan di Toko</span><strong class="stat-value"><?=$customerCount?></strong><span class="stat-note">Total pelanggan aktif</span></article>
-    <article class="stat-card"><span class="stat-label">Stok Terjual Hari Ini</span><strong class="stat-value"><?=$soldQty?></strong><span class="stat-note">Total unit produk terjual</span></article>
+<div class="admin-content wmj-dashboard">
+
+  <?php if ($dashboardDataWarnings): ?>
+    <div class="wmj-dashboard-data-warning" role="status">
+      <?=icon('info-circle')?>
+      <span>Beberapa ringkasan belum dapat dimuat (<?=e(implode(', ', array_unique($dashboardDataWarnings)))?>). Periksa koneksi database dan pastikan migrasi terkait sudah diterapkan.</span>
+    </div>
+  <?php endif; ?>
+
+  <section class="wmj-dashboard-kpis" aria-label="Ringkasan utama">
+    <article class="wmj-dashboard-kpi kpi-sales">
+      <div class="wmj-dashboard-kpi-head"><span class="wmj-dashboard-kpi-icon"><?=icon('wallet')?></span><span>Pendapatan Hari Ini</span></div>
+      <strong><?=$money($todayFinance['PENJUALAN'] ?? 0)?></strong>
+      <small><?=$todayTransactionCount?> transaksi terverifikasi</small>
+    </article>
+    <article class="wmj-dashboard-kpi kpi-incoming">
+      <div class="wmj-dashboard-kpi-head"><span class="wmj-dashboard-kpi-icon"><?=icon('receipt')?></span><span>Pesanan Masuk</span></div>
+      <strong><?=number_format((int)$statusCounts['masuk'])?></strong>
+      <small><?=$pendingDeliveryCount?> Delivery menunggu pemeriksaan lokasi</small>
+    </article>
+    <article class="wmj-dashboard-kpi kpi-running">
+      <div class="wmj-dashboard-kpi-head"><span class="wmj-dashboard-kpi-icon"><?=icon('truck')?></span><span>Pesanan Berjalan</span></div>
+      <strong><?=number_format($runningCount)?></strong>
+      <small><?=$statusCounts['diterima']?> diterima · <?=$statusCounts['proses']?> diproses · <?=$statusCounts['siap']?> siap/dikirim</small>
+    </article>
+    <article class="wmj-dashboard-kpi kpi-stock<?= $attentionCount > 0 ? ' is-alert' : '' ?>">
+      <div class="wmj-dashboard-kpi-head"><span class="wmj-dashboard-kpi-icon"><?=icon('alert-circle')?></span><span>Stok Perlu Perhatian</span></div>
+      <strong><?=number_format($attentionCount)?></strong>
+      <small><?=$lowStockCount?> produk menipis · <?=$outOfStockIngredientCount?> bahan habis · <?=$expiredIngredientCount?> bahan EXP</small>
+    </article>
+  </section>
+
+  <section class="wmj-dashboard-panel wmj-dashboard-quick">
+    <div class="wmj-dashboard-section-head">
+      <div><span class="eyebrow">AKSES CEPAT</span><h2>Aksi Admin</h2></div>
+    </div>
+    <div class="wmj-dashboard-quick-grid">
+      <a href="<?=APP_URL?>/index.php?r=admin/orders"><span><?=icon('receipt')?></span><strong>Kelola Pesanan</strong><small>Lihat dan proses pesanan</small></a>
+      <a href="<?=APP_URL?>/index.php?r=admin/menu&amp;tab=produk"><span><?=icon('package-plus')?></span><strong>Produk</strong><small>Tambah atau ubah produk</small></a>
+      <a href="<?=APP_URL?>/index.php?r=admin/menu&amp;tab=bahan"><span><?=icon('boxes')?></span><strong>Stok Bahan</strong><small>Periksa persediaan bahan</small></a>
+      <a href="<?=APP_URL?>/index.php?r=admin/menu&amp;tab=resep"><span><?=icon('book-open')?></span><strong>Resep Produk</strong><small>Atur pemakaian bahan</small></a>
+      <a href="<?=APP_URL?>/index.php?r=admin/operations"><span><?=icon('notebook-pen')?></span><strong>Catat Pengeluaran</strong><small>Biaya operasional toko</small></a>
+      <a href="<?=APP_URL?>/index.php?r=admin/finance"><span><?=icon('chart-no-axes-combined')?></span><strong>Laporan Keuangan</strong><small>Lihat pemasukan dan biaya</small></a>
+    </div>
+  </section>
+
+  <section class="wmj-dashboard-panel wmj-dashboard-finance">
+    <div class="wmj-dashboard-section-head wmj-dashboard-finance-head">
+      <div>
+        <span class="eyebrow">REKAP PENJUALAN & KEUANGAN</span>
+        <h2>Ringkasan Pendapatan</h2>
+        <small><?=$periodLabel?> · <?=date('d M Y', strtotime($from))?> – <?=date('d M Y', strtotime($to))?></small>
+      </div>
+      <form method="get" action="<?=APP_URL?>/index.php" class="wmj-dashboard-filter" id="dashboardPeriodForm">
+        <input type="hidden" name="r" value="admin/dashboard">
+        <select name="periode" id="dashboardPeriod" aria-label="Periode laporan">
+          <option value="7hari" <?=$period==='7hari'?'selected':''?>>7 hari</option>
+          <option value="30hari" <?=$period==='30hari'?'selected':''?>>30 hari</option>
+          <option value="bulan_ini" <?=$period==='bulan_ini'?'selected':''?>>Bulan ini</option>
+          <option value="khusus" <?=$period==='khusus'?'selected':''?>>Rentang khusus</option>
+        </select>
+        <div class="wmj-dashboard-custom-range" id="dashboardCustomRange" <?=$period==='khusus'?'':'hidden'?>>
+          <input type="date" name="mulai" value="<?=e($from)?>" aria-label="Tanggal mulai">
+          <input type="date" name="selesai" value="<?=e($to)?>" aria-label="Tanggal selesai">
+        </div>
+        <button type="submit">Terapkan</button>
+      </form>
+    </div>
+    <div class="wmj-dashboard-finance-kpis">
+      <article><span>Penjualan</span><strong><?=$money($financialSummary['PENJUALAN'] ?? 0)?></strong><small><?=$rangeTransactionCount?> transaksi terverifikasi</small></article>
+      <article><span>Pengeluaran</span><strong><?=$money($financialSummary['PENGELUARAN'] ?? 0)?></strong><small>Operasional, pembelian, dan refund</small></article>
+      <article class="<?=((float)($financialSummary['LABA_RUGI'] ?? 0)) < 0 ? 'is-negative' : ''?>"><span>Selisih Pemasukan − Pengeluaran</span><strong><?=$money($financialSummary['LABA_RUGI'] ?? 0)?></strong><small>Ringkasan arus pemasukan dan pengeluaran</small></article>
+    </div>
+    <div class="wmj-dashboard-chart-wrap">
+      <div class="wmj-dashboard-chart-title"><strong>Grafik penjualan</strong><small><?=$rangeDays <= 31 ? 'Per hari' : 'Per bulan'?></small></div>
+      <?php if (array_sum(array_column($chartRows, 'total')) > 0): ?>
+        <div class="wmj-dashboard-chart-scroll">
+          <div class="wmj-dashboard-chart" style="--bar-count:<?=count($chartRows)?>">
+            <?php foreach ($chartRows as $bar): $height = (float)$bar['total'] > 0 ? max(5, round(((float)$bar['total'] / $chartMax) * 100)) : 2; ?>
+              <div class="wmj-dashboard-chart-col" title="<?=e($bar['title'])?> · <?=$money($bar['total'])?>">
+                <div class="wmj-dashboard-chart-track"><span style="height:<?=$height?>%"></span></div>
+                <small><?=e($bar['label'])?></small>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      <?php else: ?>
+        <div class="wmj-dashboard-chart-empty"><?=icon('chart-no-axes-combined')?> Belum ada penjualan terverifikasi pada periode ini.</div>
+      <?php endif; ?>
+    </div>
+  </section>
+
+  <?php if ($openNotif): ?>
+    <section class="wmj-dashboard-notifications">
+      <div class="wmj-dashboard-notification-title"><?=icon('info-circle')?> <strong>Perlu diperhatikan</strong></div>
+      <?php foreach ($openNotif as $notification): ?><p><?=e($notification['pesan'] ?? '')?></p><?php endforeach; ?>
+    </section>
+  <?php endif; ?>
+
+  <div class="wmj-dashboard-lower-grid">
+    <section class="wmj-dashboard-panel wmj-dashboard-stock">
+      <div class="wmj-dashboard-section-head"><div><span class="eyebrow">PERSEDIAAN</span><h2>Stok Perlu Perhatian</h2></div><a href="<?=APP_URL?>/index.php?r=admin/menu&amp;tab=bahan">Lihat stok</a></div>
+      <?php if (!$lowStockProducts && !$outOfStockMaterials && !$expiredIngredients): ?><div class="wmj-dashboard-empty"><?=icon('check-circle')?> Tidak ada peringatan stok saat ini.</div><?php endif; ?>
+      <?php if ($lowStockProducts): ?>
+        <div class="wmj-dashboard-alert-group"><strong>Stok produk menipis</strong>
+          <?php foreach (array_slice($lowStockProducts, 0, 5) as $product): ?><div><span><?=e($product['nama_produk'] ?? 'Produk')?></span><b><?=number_format((float)($product['jumlah_stok'] ?? 0), 0, ',', '.')?> tersisa</b></div><?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+      <?php if ($outOfStockMaterials): ?>
+        <div class="wmj-dashboard-alert-group is-danger"><strong>Bahan baku habis</strong>
+          <?php foreach ($outOfStockMaterials as $material): ?><div><span><?=e($material['nama_bahan'] ?? 'Bahan')?></span><b>0 <?=e($material['satuan'] ?? '')?></b></div><?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+      <?php if ($expiredIngredients): ?>
+        <div class="wmj-dashboard-alert-group is-danger"><strong>Bahan kedaluwarsa (EXP)</strong>
+          <?php foreach ($expiredIngredients as $material): ?><div><span><?=e($material['nama_bahan'] ?? 'Bahan')?></span><b><?=e(rtrim(rtrim(number_format((float)($material['jumlah_exp'] ?? 0), 3, ',', '.'), '0'), ','))?> <?=e($material['satuan'] ?? '')?></b></div><?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </section>
+
+    <section class="wmj-dashboard-panel wmj-dashboard-top-products">
+      <div class="wmj-dashboard-section-head"><div><span class="eyebrow">PRODUK TERLARIS</span><h2>Produk Paling Banyak Terjual</h2></div></div>
+      <?php if ($topProducts): $maxTop = max(1, (int)max(array_map(static fn($p) => (int)($p['qty'] ?? 0), $topProducts))); ?>
+        <div class="wmj-dashboard-top-list">
+          <?php foreach ($topProducts as $product): $qty = (int)($product['qty'] ?? 0); ?>
+            <div><span><?=e($product['nama_produk'] ?? 'Produk')?></span><div><i style="width:<?=round($qty / $maxTop * 100)?>%"></i></div><b><?=$qty?></b></div>
+          <?php endforeach; ?>
+        </div>
+      <?php else: ?><div class="wmj-dashboard-empty">Belum ada produk terjual pada periode ini.</div><?php endif; ?>
+    </section>
   </div>
 
-  <section class="dashboard-top-products mb-4">
-    <div class="dashboard-section-heading"><div><span class="eyebrow">Charts &amp; Visualizations</span><h2 class="h4 mb-0">Produk Terlaris</h2></div><span class="dashboard-section-note">4 produk teratas hari ini</span></div>
-    <?php if($topProducts): ?>
-      <?php $maxTopQty=max(array_map(static fn($p)=>(int)$p['qty_terjual'],
-$topProducts));
-?>
-      <div class="top-products-chart" role="img" aria-label="Grafik 4 produk terlaris hari ini">
-        <?php foreach($topProducts as $product): $qty=(int)$product['qty_terjual'];
-$width=$maxTopQty>0?round(($qty/$maxTopQty)*100):0;
-?>
-          <div class="top-product-row">
-            <div class="top-product-label"><span><?=e($product['nama_produk'])?></span><strong><?=$qty?></strong></div>
-            <div class="top-product-track"><span class="top-product-bar" style="width:<?=$width?>%"></span></div>
-          </div>
-        <?php endforeach;
-?>
-      </div>
-    <?php else: ?>
-      <div class="top-products-empty">Belum ada produk terjual hari ini.</div>
-    <?php endif;
-?>
+  <section class="wmj-dashboard-panel wmj-dashboard-live">
+    <div class="wmj-dashboard-section-head">
+      <div><span class="eyebrow">PEMANTAUAN LANGSUNG</span><h2>Pesanan Sedang Berlangsung</h2><small>Status diperbarui otomatis setiap 10 detik.</small></div>
+      <a href="<?=APP_URL?>/index.php?r=admin/orders" class="wmj-dashboard-view-all">Lihat semua pesanan <?=icon('arrow-up-right')?></a>
+    </div>
+    <div id="liveOrdersStatus" class="wmj-live-fetch-status" role="status" hidden></div>
+    <div class="wmj-live-orders-grid" id="liveOrdersList" aria-live="polite">
+      <div class="wmj-live-loading"><span class="wmj-live-loading-dot"></span> Memuat pesanan...</div>
+    </div>
   </section>
-
-  <?php if($openNotif): ?><div class="notice notice-warning mb-4"><div class="notice-title">Perlu diperhatikan</div><?php foreach($openNotif as $n): ?><div><?=e($n['pesan'])?></div><?php endforeach;
-?></div><?php endif;
-?>
-  <section class="dashboard-running mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3"><div><span class="eyebrow">Pemantauan langsung</span><h2 class="h4 mb-0">Pesanan Sedang Berlangsung</h2></div></div>
-    <div class="table-responsive"><table class="table align-middle dashboard-live-table"><thead><tr><th>No. Pesanan</th><th>Nama Pelanggan</th><th>Nama Produk</th><th class="text-center">Jumlah</th><th>Total Harga</th><th>Status Pesanan</th></tr></thead><tbody id="liveOrdersBody"><tr><td colspan="6" class="text-center py-4 text-muted">Memuat pesanan...</td></tr></tbody></table></div>
-  </section>
-
 </div>
-<style>
-.dashboard-running{background:#fff;border:1px solid #e7e9ed;border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(20,30,50,.04)}.dashboard-live-table{min-width:760px;margin:0}.dashboard-live-table thead th{font-size:.78rem;color:#68717d;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}.dashboard-live-table td{font-size:.9rem}.live-status{display:flex;align-items:center;gap:5px;min-width:245px}.live-step{font-size:.72rem;font-weight:750;padding:6px 8px;border-radius:20px;background:#edf0f3;color:#7b8490;white-space:nowrap}.live-step.is-incoming{background:#fff0f0;color:#c0392b}.live-step.is-processing{background:#fff4d8;color:#936000}.live-step.is-ready{background:#e5f6eb;color:#167342}.live-connector{height:3px;width:14px;background:#e3e7eb}.live-connector.is-done{background:#65ad7d}@media(max-width:767px){.dashboard-running{padding:14px}}
-</style>
-<style>
-.dashboard-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.dashboard-top-products{background:#fff;border:1px solid #e7e9ed;border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(20,30,50,.04)}.dashboard-section-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.dashboard-section-note{font-size:.8rem;color:#68717d}.top-products-chart{display:flex;flex-direction:column;gap:18px}.top-product-row{display:grid;grid-template-columns:minmax(180px,240px) 1fr;gap:16px;align-items:center}.top-product-label{display:flex;justify-content:space-between;gap:12px;font-size:.9rem;font-weight:600}.top-product-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top-product-label strong{font-variant-numeric:tabular-nums}.top-product-track{height:16px;background:#f0f1f3;border-radius:999px;overflow:hidden}.top-product-bar{display:block;height:100%;border-radius:999px;background:var(--accent)}.top-products-empty{padding:24px 8px;text-align:center;color:#68717d}@media(max-width:1100px){.dashboard-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:767px){.dashboard-stat-grid{grid-template-columns:1fr}.dashboard-section-heading{align-items:flex-start;flex-direction:column}.top-product-row{grid-template-columns:1fr;gap:7px}.top-product-label{font-size:.85rem}.dashboard-top-products{padding:14px}}
-</style>
-<script>(function(){
- let previousSignature='';
- async function pollOrders(){
-   try{
-     const r=await fetch('<?=APP_URL?>/index.php?r=admin/running',{cache:'no-store'});
-     const d=await r.json();
-     
-     const signature=JSON.stringify((d.orders||[]).map(o=>[o.id,o.status_pesanan,o.status_pembayaran]));
-     if(signature!==previousSignature){
-       document.getElementById('liveOrdersBody').innerHTML=d.html||'';
-       const summary=document.getElementById('orderSummary'); if(summary && d.statusCounts) summary.textContent=[d.statusCounts.masuk,d.statusCounts.proses,d.statusCounts.siap].join(' - ');
-       previousSignature=signature;
-     }
-   }catch(e){}
- }
- pollOrders(); setInterval(function(){ if(!document.hidden) pollOrders(); },10000);
+<script>
+(function () {
+  const period = document.getElementById('dashboardPeriod');
+  const range = document.getElementById('dashboardCustomRange');
+  const body = document.getElementById('liveOrdersList');
+  const fetchStatus = document.getElementById('liveOrdersStatus');
+  function syncRange() {
+    if (range && period) range.hidden = period.value !== 'khusus';
+  }
+  if (period) period.addEventListener('change', syncRange);
+  syncRange();
+
+  let previousHtml = '';
+  let polling = false;
+  async function pollOrders() {
+    if (polling || document.hidden || !body) return;
+    polling = true;
+    try {
+      const response = await fetch('<?=APP_URL?>/index.php?r=admin/running', {
+        cache: 'no-store',
+        headers: {'Accept': 'application/json'}
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      if (!data || data.ok === false || typeof data.html !== 'string') throw new Error(data?.message || 'Respons pemantauan tidak valid.');
+      if (data.html !== previousHtml) {
+        body.innerHTML = data.html;
+        previousHtml = data.html;
+      }
+      if (fetchStatus) {
+        fetchStatus.hidden = true;
+        fetchStatus.textContent = '';
+      }
+    } catch (error) {
+      if (fetchStatus) {
+        fetchStatus.hidden = false;
+        fetchStatus.textContent = 'Pemantauan pesanan belum dapat diperbarui. Periksa koneksi dan database.';
+      }
+    } finally {
+      polling = false;
+    }
+  }
+  pollOrders();
+  window.setInterval(pollOrders, 10000);
 })();
 </script>
-<?php require BASE_PATH.'/view/partials/footer.php';
-?>
+<?php require BASE_PATH.'/view/partials/footer.php'; ?>

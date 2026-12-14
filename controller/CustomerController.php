@@ -12,7 +12,14 @@ class CustomerController {
             }
             redirect(APP_URL.'/index.php?r=auth/login');
         }
-        return (int)$_SESSION['customer_id'];
+        $id=(int)$_SESSION['customer_id'];
+        $user=(new AuthModel())->findCustomer($id);
+        if (!$user || $user['status']!=='AKTIF') {
+            unset($_SESSION['customer_id']);
+            if ($this->wantsJson()) { $this->json(['ok'=>false,'message'=>'Akun tidak aktif.'],401); exit; }
+            redirect(APP_URL.'/index.php?r=auth/login');
+        }
+        return $id;
     }
     private function wantsJson(): bool {
         return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
@@ -32,51 +39,59 @@ class CustomerController {
         $addresses = (new AddressModel())->all($cid);
         $primary = $addresses[0] ?? null;
         $settings = (new ShippingModel())->settings();
-        $title = 'Alamat Saya';
+        $title = 'Lokasi';
         require BASE_PATH.'/view/customer/address.php';
     }
     public function saveAddress(): void {
         $cid = $this->customerId();
         verify_csrf();
         $id = (int)($_POST['id'] ?? 0) ?: null;
-        $nama = trim((string)($_POST['nama_penerima'] ?? ''));
-        $hp = trim((string)($_POST['no_hp'] ?? ''));
-        $alamat = trim((string)($_POST['alamat'] ?? ''));
-        if ($nama === '' || $hp === '' || $alamat === '') {
-            flash('error',
-            'Nama penerima, nomor HP, dan alamat wajib diisi.');
-            redirect(APP_URL.'/index.php?r=customer/address');
-        }
-        $lat = ($_POST['latitude'] ?? '') !== '' ? (float)$_POST['latitude'] : null;
-        $lng = ($_POST['longitude'] ?? '') !== '' ? (float)$_POST['longitude'] : null;
-        if ($lat !== null && ($lat < -90 || $lat > 90)) {
-            flash('error',
-            'Titik lintang tidak valid.');
-            redirect(APP_URL.'/index.php?r=customer/address');
-        }
-        if ($lng !== null && ($lng < -180 || $lng > 180)) {
-            flash('error',
-            'Titik bujur tidak valid.');
-            redirect(APP_URL.'/index.php?r=customer/address');
-        }
         try {
-            (new AddressModel())->save($cid,
-            [
-            'label' => $_POST['label'] ?? 'Rumah',
-            'nama_penerima' => $nama,
-            'no_hp' => $hp,
-            'alamat' => $alamat,
-            'patokan' => $_POST['patokan'] ?? '',
-            'latitude' => $lat,
-            'longitude' => $lng,
-            'is_utama' => !empty($_POST['is_utama']),
-            ],
-            $id);
-            flash('success',
-            'Alamat berhasil disimpan.');
-        }  catch (Throwable $e) {
-            flash('error',
-            'Alamat gagal disimpan: '.$e->getMessage());
+            $label = AdminFormRules::text($_POST['label'] ?? 'Rumah', 50, true);
+            if (!in_array($label, ['Rumah', 'Kantor', 'Lainnya'], true)) {
+                throw new RuntimeException('Jenis alamat tidak valid.');
+            }
+            $nama = AdminFormRules::text($_POST['nama_penerima'] ?? '', 120, true);
+            $hp = AdminFormRules::text($_POST['no_hp'] ?? '', 30, true);
+            $jalan = AdminFormRules::text($_POST['jalan'] ?? '', 180, true);
+            $rt = AdminFormRules::text($_POST['rt'] ?? '', 3);
+            $rw = AdminFormRules::text($_POST['rw'] ?? '', 3);
+            foreach (['RT' => $rt, 'RW' => $rw] as $labelRtRw => $valueRtRw) {
+                if ($valueRtRw !== '' && !preg_match('/^\d{1,3}$/D', $valueRtRw)) {
+                    throw new RuntimeException($labelRtRw.' harus berupa angka maksimal 3 digit.');
+                }
+            }
+            $kelurahan = AdminFormRules::text($_POST['kelurahan'] ?? '', 100, true);
+            $kecamatan = AdminFormRules::text($_POST['kecamatan'] ?? '', 100, true);
+            $kota = AdminFormRules::text($_POST['kota'] ?? '', 100, true);
+            $provinsi = AdminFormRules::text($_POST['provinsi'] ?? '', 100, true);
+            $kodePos = AdminFormRules::text($_POST['kode_pos'] ?? '', 10, true);
+            if (!preg_match('/^\d{5}$/D', $kodePos)) {
+                throw new RuntimeException('Kode pos harus terdiri dari 5 angka.');
+            }
+            // Link Maps tetap dipertahankan karena dipakai admin untuk memeriksa lokasi delivery.
+            $link = StoreLocationRules::maps($_POST['maps_url'] ?? '');
+            (new AddressModel())->save($cid, [
+                'label' => $label,
+                'nama_penerima' => $nama,
+                'no_hp' => $hp,
+                'alamat' => $link,
+                'jalan' => $jalan,
+                'rt' => $rt,
+                'rw' => $rw,
+                'kelurahan' => $kelurahan,
+                'kecamatan' => $kecamatan,
+                'kota' => $kota,
+                'provinsi' => $provinsi,
+                'kode_pos' => $kodePos,
+                'patokan' => '',
+                'latitude' => null,
+                'longitude' => null,
+                'is_utama' => true,
+            ], $id);
+            flash('success', 'Alamat berhasil disimpan.');
+        } catch (Throwable $e) {
+            flash('error', $e instanceof PDOException ? 'Alamat gagal disimpan. Pastikan migrasi database sudah dijalankan.' : $e->getMessage());
         }
         redirect(APP_URL.'/index.php?r=customer/address');
     }
@@ -131,6 +146,10 @@ class CustomerController {
             'subtotal' => $cart->subtotal($cid),
             'items' => $cart->items($cid)]);
         }  catch (Throwable $e) {
+            if (!$this->wantsJson()) {
+                flash('error', $e instanceof RuntimeException ? $e->getMessage() : 'Menu gagal ditambahkan. Coba kembali.');
+                redirect(APP_URL.'/index.php?r='. (($_POST['source']??'')==='public-menu' ? 'public/menu' : 'order/menu'));
+            }
             $this->json(['ok' => false,
             'message' => $e->getMessage()],
             422);

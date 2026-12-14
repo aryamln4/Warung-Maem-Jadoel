@@ -1029,7 +1029,7 @@
   background: #fdf3ea;
   color: var(--c-accent);
 }
-.ec-status-chip.st-sedang_diantar, .ec-status-chip.st-siap_diambil {
+.ec-status-chip.st-sedang_diantar, .ec-status-chip.st-siap_diambil, .ec-status-chip.st-siap_diantar, .ec-status-chip.st-dikirim, .ec-status-chip.st-siap_disajikan, .ec-status-chip.st-disajikan {
   background: #eaf1f7;
   color: #315f86;
 }
@@ -2095,4 +2095,34 @@
 /* Sembunyikan navigasi pelanggan lama saat header baru aktif */
 .customer-layout-body .customer-header {
   display: none !important;
+}
+
+
+/* Header pelanggan mobile: navigasi utama hanya berada di bottom navigation.
+   Header tidak mengulang Menu, Pesanan, Chat, atau Lokasi; hanya menampilkan Keluar. */
+@media (max-width: 980px) {
+  .customer-layout-body .ec-header .ec-nav,
+  .customer-layout-body .ec-header .ec-menu-toggle,
+  .customer-layout-body .ec-header .customer-mobile-nav {
+    display: none !important;
+  }
+  .customer-layout-body .ec-header .ec-logout {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 7px 11px;
+    border: 1px solid var(--c-line);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--c-ink);
+    font-size: .74rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .customer-layout-body .ec-header .ec-logout:hover {
+    border-color: var(--c-danger);
+    color: var(--c-danger);
+  }
 }

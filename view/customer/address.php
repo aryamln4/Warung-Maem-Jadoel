@@ -1,188 +1,191 @@
-<?php $title = 'Alamat Saya';
+<?php
+$title = 'Alamat Pengiriman';
 require BASE_PATH.'/view/partials/header.php';
+$edit = null;
+foreach ($addresses as $addressRow) {
+    if ((int)$addressRow['id'] === (int)($_GET['edit'] ?? 0)) {
+        $edit = $addressRow;
+        break;
+    }
+}
+$addressFormValue = static fn(string $key, $fallback = '') => e($edit[$key] ?? $fallback);
 ?>
-<div class="ec-page">
-  <div class="ec-page-head">
+<main class="ec-page wmj-address-page">
+  <div class="ec-page-head wmj-address-page-head">
     <div>
-      <span class="ec-eyebrow">Buku alamat</span>
-      <h1>Alamat saya.</h1>
-      <p>Simpan alamat dan titik lokasi agar checkout delivery berikutnya lebih cepat. Ongkir dihitung dari jarak titik ini ke warung.</p>
+      <span class="ec-eyebrow">PENGIRIMAN</span>
+      <h1>Alamat Saya</h1>
+      <p>Simpan alamat agar proses pemesanan delivery lebih mudah.</p>
     </div>
-    <button class="ec-btn ec-btn-dark" type="button" data-address-open data-address-mode="new"><?= icon('plus') ?> Tambah alamat</button>
-  </div>
-
-  <div class="ec-address-grid">
-    <?php foreach($addresses as $a): $isPrimary=(int)$a['is_utama']===1;
-?>
-      <article class="ec-address-card <?= $isPrimary ? 'is-primary' : '' ?>">
-        <div class="ec-address-top">
-          <span class="ec-address-icon"><?= icon($a['label'] === 'Kantor' ? 'store' : 'home') ?></span>
-          <div class="ec-address-label">
-            <strong><?=e($a['label'])?></strong>
-            <small><?= $isPrimary ? 'Terpakai' : 'Alamat tersimpan' ?></small>
-          </div>
-        </div>
-        <div class="ec-address-body">
-          <strong><?=e($a['nama_penerima'])?> · <?=e($a['no_hp'])?></strong>
-          <?=e($a['alamat'])?>
-          <?php if(!empty($a['patokan'])): ?><br><em style="font-style:normal;color:var(--c-muted)">Patokan: <?=e($a['patokan'])?></em><?php endif;
-?>
-        </div>
-        <div class="ec-address-map" aria-hidden="true">
-          <?php if($a['latitude'] !== null && $a['longitude'] !== null): ?>
-            <span class="ec-map-pin"><?= icon('map-pin') ?></span>
-          <?php else: ?>
-            <span style="position:absolute;inset:auto 10px 8px 10px;font-size:.62rem;color:var(--c-muted);text-align:center">Titik lokasi belum diatur</span>
-          <?php endif;
-?>
-        </div>
-        <div class="ec-address-actions">
-          <?php if($isPrimary): ?>
-            <span class="ec-btn ec-btn-sm" style="background:var(--c-success-bg);color:var(--c-success)"><?= icon('check') ?> Terpakai</span>
-          <?php else: ?>
-            <form method="post" action="<?=APP_URL?>/index.php?r=customer/primary-address">
-              <?=csrf_field()?><input type="hidden" name="id" value="<?=$a['id']?>">
-              <button class="ec-btn ec-btn-sm ec-btn-dark" type="submit">Pakai</button>
-            </form>
-          <?php endif;
-?>
-          <button class="ec-btn ec-btn-sm ec-btn-light" type="button" data-address-open data-address-mode="edit"
-            data-id="<?=$a['id']?>" data-label="<?=e($a['label'])?>" data-nama="<?=e($a['nama_penerima'])?>"
-            data-hp="<?=e($a['no_hp'])?>" data-alamat="<?=e($a['alamat'])?>" data-patokan="<?=e($a['patokan'] ?? '')?>"
-            data-lat="<?=e((string)($a['latitude'] ?? ''))?>" data-lng="<?=e((string)($a['longitude'] ?? ''))?>"
-            data-utama="<?=$isPrimary?'1':'0'?>">Ubah alamat</button>
-          <form method="post" action="<?=APP_URL?>/index.php?r=customer/delete-address" onsubmit="return confirm('Hapus alamat ini dari daftar?')">
-            <?=csrf_field()?><input type="hidden" name="id" value="<?=$a['id']?>">
-            <button class="ec-btn ec-btn-sm ec-btn-danger" type="submit">Hapus</button>
-          </form>
-        </div>
-      </article>
-    <?php endforeach;
-?>
-
-    <button class="ec-address-add" type="button" data-address-open data-address-mode="new">
-      <span class="ec-address-add-icon"><?= icon('plus') ?></span>
-      <strong>Tambah alamat baru</strong>
-      <small>Tambahkan rumah, kantor, atau alamat lainnya.</small>
+    <button class="ec-btn ec-btn-dark" type="button" id="addressAddBtn">
+      <?= icon('plus') ?> Tambah Alamat
     </button>
   </div>
 
-  <div class="ec-chat-info" style="margin-top:22px">
-    <?= icon('map-pin') ?>
-    <div><strong>Jangkauan pengiriman</strong>Maksimal <?=e(rtrim(rtrim(number_format((float)($settings['batas_jarak_km'] ?? 10),
-2,
-'.',
-''),
-'0'),
-'.'))?> km dari <?=e($settings['nama_toko'] ?? 'warung')?>. Ongkir dasar <?=rupiah($settings['ongkir_dasar'] ?? 10000)?> untuk <?=e(rtrim(rtrim(number_format((float)($settings['jarak_dasar_km'] ?? 1),
-2,
-'.',
-''),
-'0'),
-'.'))?> km pertama, lalu <?=rupiah($settings['tarif_per_500m'] ?? 2000)?> per 500 m.</div>
-  </div>
-</div>
+  <?php if ($msg = flash('success')): ?><div class="alert alert-success"><?=e($msg)?></div><?php endif; ?>
+  <?php if ($msg = flash('error')): ?><div class="alert alert-danger"><?=e($msg)?></div><?php endif; ?>
 
-<div class="ec-modal" id="addressModal" hidden aria-hidden="true">
-  <div class="ec-modal-backdrop" data-address-close></div>
-  <div class="ec-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="addressModalTitle">
-    <button class="ec-modal-close" type="button" data-address-close aria-label="Tutup"><?= icon('x') ?></button>
-    <span class="ec-eyebrow">Alamat pengiriman</span>
-    <h2 id="addressModalTitle">Tambah alamat</h2>
-    <form method="post" action="<?=APP_URL?>/index.php?r=customer/save-address" id="addressForm">
+  <?php if (!$addresses): ?>
+    <section class="wmj-address-empty">
+      <span><?=icon('map-pin')?></span>
+      <strong>Belum ada alamat tersimpan</strong>
+      <p>Tambahkan alamat rumah atau lokasi tujuan pengiriman.</p>
+      <button class="ec-btn ec-btn-dark" type="button" data-open-address>Tambah Alamat</button>
+    </section>
+  <?php else: ?>
+    <div class="wmj-address-grid">
+      <?php foreach ($addresses as $a): ?>
+        <?php
+          $formattedAddress = AddressModel::formatAddress($a);
+          $mapUrl = StoreLocationRules::safeMaps($a['alamat'] ?? '');
+        ?>
+        <article class="wmj-address-card<?=!empty($a['is_utama']) ? ' is-primary' : ''?>">
+          <div class="wmj-address-card-head">
+            <div class="wmj-address-card-icon"><?=icon('map-pin')?></div>
+            <div class="wmj-address-card-title">
+              <strong><?=e($a['label'] ?: 'Alamat')?></strong>
+              <small><?=!empty($a['is_utama']) ? 'ALAMAT UTAMA' : 'ALAMAT TERSIMPAN'?></small>
+            </div>
+            <?php if (!empty($a['is_utama'])): ?><span class="wmj-address-primary">Utama</span><?php endif; ?>
+          </div>
+          <div class="wmj-address-recipient">
+            <strong><?=e($a['nama_penerima'])?></strong>
+            <span><?=e($a['no_hp'])?></span>
+          </div>
+          <?php if ($formattedAddress !== ''): ?>
+            <p class="wmj-address-detail"><?=e($formattedAddress)?></p>
+          <?php else: ?>
+            <p class="wmj-address-detail is-incomplete">Detail alamat belum dilengkapi. Silakan edit alamat ini.</p>
+          <?php endif; ?>
+          <?php if ($mapUrl): ?>
+            <a class="wmj-address-map-link" href="<?=e($mapUrl)?>" target="_blank" rel="noopener noreferrer">
+              <?=icon('external-link')?> Lihat titik Google Maps
+            </a>
+          <?php endif; ?>
+          <div class="wmj-address-actions">
+            <a class="ec-btn ec-btn-light ec-btn-sm" href="<?=APP_URL?>/index.php?r=customer/address&amp;edit=<?=(int)$a['id']?>"><?=icon('edit')?> Edit</a>
+            <?php if (empty($a['is_utama'])): ?>
+              <form method="post" action="<?=APP_URL?>/index.php?r=customer/primary-address">
+                <?=csrf_field()?>
+                <input type="hidden" name="id" value="<?=(int)$a['id']?>">
+                <button class="ec-btn ec-btn-light ec-btn-sm" type="submit">Jadikan utama</button>
+              </form>
+            <?php endif; ?>
+            <form method="post" action="<?=APP_URL?>/index.php?r=customer/delete-address" onsubmit="return confirm('Hapus alamat ini?')">
+              <?=csrf_field()?>
+              <input type="hidden" name="id" value="<?=(int)$a['id']?>">
+              <button class="ec-btn ec-btn-danger ec-btn-sm" type="submit"><?=icon('trash')?> Hapus</button>
+            </form>
+          </div>
+        </article>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+</main>
+
+<div class="wmj-address-modal" id="addressModal" hidden>
+  <button class="wmj-address-modal-backdrop" type="button" data-close-address aria-label="Tutup form alamat"></button>
+  <section class="wmj-address-dialog" role="dialog" aria-modal="true" aria-labelledby="addressModalTitle" aria-describedby="addressModalDescription">
+    <header class="wmj-address-dialog-head">
+      <div>
+        <span class="ec-eyebrow">BUKU ALAMAT</span>
+        <h2 id="addressModalTitle"><?=$edit ? 'Ubah Alamat' : 'Tambah Alamat'?></h2>
+        <p id="addressModalDescription">Isi detail alamat pengiriman dengan benar.</p>
+      </div>
+      <button class="wmj-address-modal-close" type="button" data-close-address aria-label="Tutup"><?=icon('x')?></button>
+    </header>
+
+    <form method="post" action="<?=APP_URL?>/index.php?r=customer/save-address" class="wmj-address-form" id="addressForm">
       <?=csrf_field()?>
-      <input type="hidden" name="id" id="addressId" value="">
-      <input type="hidden" name="latitude" id="addressLat" value="">
-      <input type="hidden" name="longitude" id="addressLng" value="">
-      <div class="ec-form-grid">
-        <div class="ec-field">
-          <label for="addressLabel">Label alamat</label>
-          <select id="addressLabel" name="label">
-            <option value="Rumah">Rumah</option>
-            <option value="Kantor">Kantor</option>
-            <option value="Lainnya">Lainnya</option>
+      <input type="hidden" name="id" value="<?=(int)($edit['id'] ?? 0)?>">
+      <div class="wmj-address-form-grid">
+        <div class="wmj-address-field">
+          <label for="addressRecipient">Nama penerima</label>
+          <input id="addressRecipient" name="nama_penerima" maxlength="120" required value="<?=$addressFormValue('nama_penerima', $customerHeader['nama'] ?? '')?>" autocomplete="name">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressPhone">Nomor HP</label>
+          <input id="addressPhone" name="no_hp" type="tel" maxlength="30" required value="<?=$addressFormValue('no_hp', $customerHeader['no_hp'] ?? '')?>" autocomplete="tel">
+        </div>
+        <div class="wmj-address-field is-wide">
+          <label for="addressStreet">Nama jalan, nomor rumah, dan detail lainnya</label>
+          <input id="addressStreet" name="jalan" maxlength="180" required value="<?=$addressFormValue('jalan')?>" placeholder="Contoh: Jl. Melati No. 12, Blok B">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressRt">RT</label>
+          <input id="addressRt" name="rt" maxlength="3" inputmode="numeric" pattern="[0-9]{1,3}" value="<?=$addressFormValue('rt')?>" placeholder="001">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressRw">RW</label>
+          <input id="addressRw" name="rw" maxlength="3" inputmode="numeric" pattern="[0-9]{1,3}" value="<?=$addressFormValue('rw')?>" placeholder="002">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressKelurahan">Kelurahan / Desa</label>
+          <input id="addressKelurahan" name="kelurahan" maxlength="100" required value="<?=$addressFormValue('kelurahan')?>">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressKecamatan">Kecamatan</label>
+          <input id="addressKecamatan" name="kecamatan" maxlength="100" required value="<?=$addressFormValue('kecamatan')?>">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressCity">Kota / Kabupaten</label>
+          <input id="addressCity" name="kota" maxlength="100" required value="<?=$addressFormValue('kota')?>">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressProvince">Provinsi</label>
+          <input id="addressProvince" name="provinsi" maxlength="100" required value="<?=$addressFormValue('provinsi')?>">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressPostal">Kode pos</label>
+          <input id="addressPostal" name="kode_pos" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" required value="<?=$addressFormValue('kode_pos')?>" placeholder="12345">
+        </div>
+        <div class="wmj-address-field">
+          <label for="addressLabel">Jenis alamat</label>
+          <select id="addressLabel" name="label" required>
+            <?php foreach (['Rumah', 'Kantor', 'Lainnya'] as $label): ?>
+              <option value="<?=$label?>" <?=($edit['label'] ?? 'Rumah') === $label ? 'selected' : ''?>><?=$label?></option>
+            <?php endforeach; ?>
           </select>
         </div>
-        <div class="ec-field">
-          <label for="addressNama">Nama penerima</label>
-          <input id="addressNama" name="nama_penerima" required maxlength="120" placeholder="Nama lengkap">
-        </div>
-        <div class="ec-field">
-          <label for="addressHp">Nomor HP</label>
-          <input id="addressHp" name="no_hp" required maxlength="30" inputmode="tel" placeholder="08xx-xxxx-xxxx">
-        </div>
-        <div class="ec-field">
-          <label for="addressPatokan">Patokan <span style="font-weight:400;color:var(--c-muted)">(opsional)</span></label>
-          <input id="addressPatokan" name="patokan" maxlength="255" placeholder="Contoh: dekat masjid">
-        </div>
-        <div class="ec-field ec-field-wide">
-          <label for="addressAlamat">Alamat lengkap</label>
-          <textarea id="addressAlamat" name="alamat" rows="3" required maxlength="255" placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kota"></textarea>
-        </div>
-        <div class="ec-field ec-field-wide">
-          <label>Titik lokasi</label>
-          <button class="ec-locate-btn" type="button" id="locateBtn"><?= icon('map-pin') ?> Gunakan lokasi saya</button>
-          <div class="ec-map-preview"><span class="ec-map-pin" id="mapPin" hidden><?= icon('map-pin') ?></span></div>
-          <div class="ec-coord" id="coordText">Titik lokasi belum diatur. Tekan “Gunakan lokasi saya” saat berada di alamat ini.</div>
-        </div>
-        <div class="ec-field ec-field-wide">
-          <label class="check-card" style="display:flex;gap:10px;align-items:flex-start;border:1px solid var(--c-line);border-radius:12px;padding:12px">
-            <input type="checkbox" name="is_utama" value="1" id="addressUtama" style="width:auto;margin-top:3px">
-            <span><strong style="display:block;font-size:.82rem">Jadikan alamat utama</strong><small style="font-weight:400">Alamat utama otomatis terpilih saat checkout delivery.</small></span>
-          </label>
+        <div class="wmj-address-field is-wide">
+          <label for="addressMaps">Link Google Maps</label>
+          <input id="addressMaps" type="url" name="maps_url" maxlength="255" required value="<?=e(StoreLocationRules::safeMaps($edit['alamat'] ?? ''))?>" placeholder="https://maps.app.goo.gl/...">
+          <small>Salin link melalui Google Maps → Bagikan → Salin link. Link ini membantu admin memastikan titik pengantaran.</small>
         </div>
       </div>
-      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
-        <button class="ec-btn ec-btn-light" type="button" data-address-close>Batal</button>
-        <button class="ec-btn ec-btn-dark" type="submit">Simpan alamat</button>
-      </div>
+      <footer class="wmj-address-form-actions">
+        <a class="ec-btn ec-btn-light" href="<?=APP_URL?>/index.php?r=customer/address">Batal</a>
+        <button class="ec-btn ec-btn-dark" type="submit"><?=icon('check')?> Simpan Alamat</button>
+      </footer>
     </form>
-  </div>
+  </section>
 </div>
 
 <script>
-(function(){
-  const modal=document.getElementById('addressModal');
-  const form=document.getElementById('addressForm');
-  const latInput=document.getElementById('addressLat'), lngInput=document.getElementById('addressLng');
-  const pin=document.getElementById('mapPin'), coord=document.getElementById('coordText');
-  const title=document.getElementById('addressModalTitle');
-  function setCoord(lat,lng){
-    latInput.value=lat||''; lngInput.value=lng||'';
-    if(lat&&lng){ pin.hidden=false; coord.textContent='Titik tersimpan: '+Number(lat).toFixed(6)+', '+Number(lng).toFixed(6); }
-    else { pin.hidden=true; coord.textContent='Titik lokasi belum diatur. Tekan “Gunakan lokasi saya” saat berada di alamat ini.'; }
+(function () {
+  const modal = document.getElementById('addressModal');
+  if (!modal) return;
+  const openButtons = document.querySelectorAll('#addressAddBtn, [data-open-address]');
+  const closeButtons = modal.querySelectorAll('[data-close-address]');
+  const editMode = <?= $edit ? 'true' : 'false' ?>;
+
+  function openModal() {
+    modal.hidden = false;
+    document.body.classList.add('wmj-address-modal-open');
+    window.setTimeout(() => document.getElementById('addressLabel')?.focus(), 30);
   }
-  function openModal(mode,data){
-    form.reset();
-    document.getElementById('addressId').value=data?.id||'';
-    document.getElementById('addressLabel').value=data?.label||'Rumah';
-    document.getElementById('addressNama').value=data?.nama||'';
-    document.getElementById('addressHp').value=data?.hp||'';
-    document.getElementById('addressAlamat').value=data?.alamat||'';
-    document.getElementById('addressPatokan').value=data?.patokan||'';
-    document.getElementById('addressUtama').checked=data?.utama==='1';
-    title.textContent=mode==='edit'?'Ubah alamat':'Tambah alamat';
-    setCoord(data?.lat||'',data?.lng||'');
-    modal.hidden=false; modal.setAttribute('aria-hidden','false'); document.body.classList.add('modal-open');
+  function closeModal() {
+    modal.hidden = true;
+    document.body.classList.remove('wmj-address-modal-open');
+    if (editMode) window.location.href = '<?=APP_URL?>/index.php?r=customer/address';
   }
-  function closeModal(){ modal.hidden=true; modal.setAttribute('aria-hidden','true'); document.body.classList.remove('modal-open'); }
-  document.querySelectorAll('[data-address-open]').forEach(btn=>btn.addEventListener('click',()=>{
-    openModal(btn.dataset.addressMode,btn.dataset);
-  }));
-  document.querySelectorAll('[data-address-close]').forEach(btn=>btn.addEventListener('click',closeModal));
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!modal.hidden) closeModal(); });
-  document.getElementById('locateBtn').addEventListener('click',function(){
-    if(!navigator.geolocation){ coord.textContent='Browser tidak mendukung deteksi lokasi. Isi alamat secara manual.'; return; }
-    this.disabled=true; const self=this; coord.textContent='Mendeteksi lokasi…';
-    navigator.geolocation.getCurrentPosition(pos=>{
-      setCoord(pos.coords.latitude.toFixed(7),pos.coords.longitude.toFixed(7));
-      self.disabled=false;
-    },()=>{
-      coord.textContent='Lokasi tidak dapat diambil. Izinkan akses lokasi pada browser, lalu coba lagi.';
-      self.disabled=false;
-    },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+
+  openButtons.forEach((button) => button.addEventListener('click', openModal));
+  closeButtons.forEach((button) => button.addEventListener('click', closeModal));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !modal.hidden) closeModal();
   });
+  if (editMode) openModal();
 })();
 </script>
-<?php require BASE_PATH.'/view/partials/footer.php';
-?>
+<?php require BASE_PATH.'/view/partials/footer.php'; ?>

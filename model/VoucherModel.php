@@ -23,7 +23,8 @@ class VoucherModel extends BaseModel {
     public function validate(string $code,
     int $customerId,
     float $subtotal,
-    float $ongkir): array {
+    float $ongkir,
+    bool $pendingDeliveryFee = false): array {
         $fail = static fn(string $msg) => ['ok' => false,
         'message' => $msg,
         'voucher' => null,
@@ -48,9 +49,9 @@ class VoucherModel extends BaseModel {
         $q = $this->db->prepare("SELECT COUNT(*) FROM voucher_redemption WHERE voucher_id=? AND pelanggan_id=?");
         $q->execute([(int)$v['id'],
         $customerId]);
-        if ((int)$q->fetchColumn() >= max(1,
-        (int)$v['kuota_per_pelanggan'])) return $fail('Kamu sudah pernah memakai voucher ini.');
+        if ((int)$q->fetchColumn() >= 1) return $fail('Voucher ini hanya dapat digunakan satu kali oleh setiap pelanggan.');
         $potongan = 0.0;
+        $pendingShippingDiscount = false;
         if ($v['tipe'] === 'NOMINAL') {
             $potongan = min((float)$v['nilai'],
             $subtotal);
@@ -59,19 +60,25 @@ class VoucherModel extends BaseModel {
             if (!empty($v['maks_potongan']) && (float)$v['maks_potongan'] > 0) $potongan = min($potongan,
             (float)$v['maks_potongan']);
         }  elseif ($v['tipe'] === 'ONGKIR') {
-            if ($ongkir <= 0) return $fail('Voucher gratis ongkir hanya berlaku untuk pesanan delivery.');
-            $potongan = (float)$v['nilai'] > 0 ? min((float)$v['nilai'],
-            $ongkir) : $ongkir;
+            if ($ongkir <= 0 && $pendingDeliveryFee) {
+                // Voucher dicadangkan; potongan dihitung ulang setelah admin menetapkan ongkir.
+                $pendingShippingDiscount = true;
+            } elseif ($ongkir <= 0) {
+                return $fail('Voucher gratis ongkir hanya berlaku untuk pesanan delivery.');
+            } else {
+                $potongan = (float)$v['nilai'] > 0 ? min((float)$v['nilai'], $ongkir) : $ongkir;
+            }
         }
         $potongan = round(max(0,
         min($potongan,
         $subtotal + $ongkir)),
         2);
-        if ($potongan <= 0) return $fail('Voucher tidak menghasilkan potongan untuk pesanan ini.');
+        if ($potongan <= 0 && !$pendingShippingDiscount) return $fail('Voucher tidak menghasilkan potongan untuk pesanan ini.');
         return ['ok' => true,
-        'message' => 'Voucher '.$code.' berhasil dipakai.',
+        'message' => $pendingShippingDiscount ? 'Voucher gratis ongkir disimpan. Potongan dihitung setelah admin mengonfirmasi ongkir.' : 'Voucher '.$code.' berhasil dipakai.',
         'voucher' => $v,
-        'potongan' => $potongan];
+        'potongan' => $potongan,
+        'pending_shipping' => $pendingShippingDiscount];
     }
     public function record(int $voucherId,
     int $customerId,
@@ -85,31 +92,19 @@ class VoucherModel extends BaseModel {
     }
     public function save(array $d,
     ?int $id = null): int {
-        $kode = strtoupper(trim((string)($d['kode'] ?? '')));
-        if ($kode === '') throw new RuntimeException('Kode voucher wajib diisi.');
-        $tipe = in_array($d['tipe'] ?? '',
-        ['NOMINAL',
-        'PERSEN',
-        'ONGKIR'],
-        true) ? $d['tipe'] : 'NOMINAL';
-        $vals = [
-        $kode,
-        trim((string)($d['deskripsi'] ?? '')) ?: null,
-        $tipe,
-        max(0,
-        (float)($d['nilai'] ?? 0)),
-        max(0,
-        (float)($d['min_belanja'] ?? 0)),
-        ($d['maks_potongan'] ?? '') !== '' ? max(0,
-        (float)$d['maks_potongan']) : null,
-        max(0,
-        (int)($d['kuota_total'] ?? 0)),
-        max(1,
-        (int)($d['kuota_per_pelanggan'] ?? 1)),
-        ($d['tanggal_mulai'] ?? '') ?: null,
-        ($d['tanggal_selesai'] ?? '') ?: null,
-        !empty($d['status_aktif']) ? 1 : 0,
-        ];
+        $kode=strtoupper(AdminFormRules::text($d['kode']??'',40,true));
+        $tipe=$d['tipe']??'';
+        if(!in_array($tipe,['NOMINAL','PERSEN','ONGKIR'],true)) throw new RuntimeException('Tipe voucher tidak valid.');
+        $nilai=AdminFormRules::decimal($d['nilai']??'',10,2,$tipe!=='ONGKIR');
+        if($tipe==='PERSEN' && $nilai>100) throw new RuntimeException('Persentase maksimal 100%.');
+        $min=AdminFormRules::decimal(($d['min_belanja']??'')===''?'0':$d['min_belanja'],10,2);
+        $max=$tipe==='PERSEN' && ($d['maks_potongan']??'')!==''?AdminFormRules::decimal($d['maks_potongan'],10,2):null;
+        $total=AdminFormRules::integer($d['kuota_total']??0,0,4294967295);
+        $per=1; // Kebijakan toko: satu kode voucher hanya satu kali per pelanggan.
+        $start=AdminFormRules::date($d['tanggal_mulai']??null);$end=AdminFormRules::date($d['tanggal_selesai']??null);
+        if($start && $end && $start>$end) throw new RuntimeException('Tanggal selesai tidak boleh sebelum tanggal mulai.');
+        $vals=[$kode,AdminFormRules::text($d['deskripsi']??'',180)?:null,$tipe,$nilai,$min,$max,$total,$per,$start,$end,!empty($d['status_aktif'])?1:0];
+        if ($id && !$this->find($id)) throw new RuntimeException('Voucher tidak ditemukan.');
         if ($id) {
             $this->db->prepare("UPDATE voucher SET kode=?,deskripsi=?,tipe=?,nilai=?,min_belanja=?,maks_potongan=?,kuota_total=?,kuota_per_pelanggan=?,tanggal_mulai=?,tanggal_selesai=?,status_aktif=? WHERE id=?")
             ->execute(array_merge($vals,
@@ -121,7 +116,7 @@ class VoucherModel extends BaseModel {
         return (int)$this->db->lastInsertId();
     }
     public function delete(int $id): void {
-        $this->db->prepare("DELETE FROM voucher WHERE id=?")->execute([$id]);
+        $this->db->prepare("UPDATE voucher SET status_aktif=0 WHERE id=?")->execute([$id]);
     }
     public function activePromo(): ?array {
         $s = $this->db->query("SELECT * FROM voucher WHERE status_aktif=1 AND (tanggal_mulai IS NULL OR tanggal_mulai<=CURDATE()) AND (tanggal_selesai IS NULL OR tanggal_selesai>=CURDATE()) ORDER BY id DESC LIMIT 1");

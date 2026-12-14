@@ -6,9 +6,9 @@ CREATE TABLE bahan_baku (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   kode_produk VARCHAR(40) NOT NULL UNIQUE,
   nama_bahan VARCHAR(150) NOT NULL,
-  tanggal_kadaluarsa DATE NOT NULL,
+  tanggal_kadaluarsa DATE NULL,
   stok DECIMAL(12,3) NOT NULL DEFAULT 0,
-  satuan ENUM('gram','kilo','pcs') NOT NULL,
+  satuan ENUM('gram','kg','ml','liter','butir','pcs') NOT NULL,
   harga DECIMAL(14,2) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -204,7 +204,7 @@ CREATE TABLE transaksi_penjualan (
   sumber_pesanan ENUM('WEBSITE','KASIR') NOT NULL DEFAULT 'WEBSITE',
   alamat_id BIGINT UNSIGNED NULL,
   voucher_id BIGINT UNSIGNED NULL,
-  status_pesanan ENUM('MENUNGGU_PEMBAYARAN','MENUNGGU_KONFIRMASI','DIPROSES','DIKEMAS','SEDANG_DIANTAR','SIAP_DIAMBIL','SELESAI','DIBATALKAN') NOT NULL DEFAULT 'MENUNGGU_PEMBAYARAN',
+  status_pesanan ENUM('MENUNGGU_PEMBAYARAN','MENUNGGU_KONFIRMASI','DITERIMA','DIPROSES','SIAP_DIANTAR','DIKIRIM','SIAP_DIAMBIL','SIAP_DISAJIKAN','DISAJIKAN','DIKEMAS','SEDANG_DIANTAR','SELESAI','DIBATALKAN') NOT NULL DEFAULT 'MENUNGGU_PEMBAYARAN',
   metode_bayar ENUM('QRIS','TUNAI') NOT NULL,
   status_pembayaran ENUM('MENUNGGU','TERVERIFIKASI','DITOLAK') NOT NULL DEFAULT 'MENUNGGU',
   total_bayar DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -432,7 +432,6 @@ CREATE TABLE resep_produk (
   bahan_baku_id BIGINT UNSIGNED NOT NULL,
   jumlah DECIMAL(12,3) NOT NULL DEFAULT 0,
   keterangan VARCHAR(255) NULL,
-  satuan_resep VARCHAR(12) NULL DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_resep (menu_id, bahan_baku_id),
@@ -490,4 +489,67 @@ CREATE TABLE IF NOT EXISTS ulasan_pelanggan (
  CONSTRAINT fk_ulasan_transaksi FOREIGN KEY (transaksi_id) REFERENCES transaksi_penjualan(id) ON DELETE CASCADE,
  CONSTRAINT fk_ulasan_pelanggan FOREIGN KEY (pelanggan_id) REFERENCES pelanggan(id) ON DELETE CASCADE,
  CONSTRAINT chk_ulasan_rating CHECK (rating BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tahap 2: jalankan setelah skema tahap 1. Tidak menghapus tabel atau data lama.
+CREATE TABLE IF NOT EXISTS reservasi_stok (
+ transaksi_id BIGINT UNSIGNED PRIMARY KEY,
+ status ENUM('AKTIF','TERPAKAI','DILEPAS') NOT NULL DEFAULT 'AKTIF',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(transaksi_id) REFERENCES transaksi_penjualan(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS jurnal_penjualan (
+ transaksi_id BIGINT UNSIGNED PRIMARY KEY,
+ tanggal DATE NOT NULL,
+ jumlah DECIMAL(12,2) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(tanggal), FOREIGN KEY(transaksi_id) REFERENCES transaksi_penjualan(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS lot_bahan (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ bahan_baku_id BIGINT UNSIGNED NOT NULL,
+ pembelian_id BIGINT UNSIGNED NULL UNIQUE,
+ sumber ENUM('SALDO_AWAL','PEMBELIAN','KOREKSI') NOT NULL,
+ jumlah_awal DECIMAL(12,3) NOT NULL,
+ sisa DECIMAL(12,3) NOT NULL,
+ kedaluwarsa DATE NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(bahan_baku_id,kedaluwarsa,id),
+ FOREIGN KEY(bahan_baku_id) REFERENCES bahan_baku(id) ON DELETE RESTRICT,
+ FOREIGN KEY(pembelian_id) REFERENCES pembelian_bahan(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pengembalian_pesanan (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ transaksi_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ jenis ENUM('REFUND','PENUKARAN') NOT NULL,
+ alasan VARCHAR(500) NOT NULL,
+ status ENUM('DIAJUKAN','DISETUJUI','DITOLAK','SELESAI') NOT NULL DEFAULT 'DIAJUKAN',
+ catatan_admin VARCHAR(500) NULL,
+ jumlah_refund DECIMAL(12,2) NOT NULL DEFAULT 0,
+ referensi_refund VARCHAR(150) NULL,
+ selesai_at DATETIME NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(transaksi_id) REFERENCES transaksi_penjualan(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- Saldo lama dipertahankan sebagai satu lot pembukaan; riwayat lot asli tidak diketahui.
+INSERT INTO lot_bahan(bahan_baku_id,sumber,jumlah_awal,sisa,kedaluwarsa)
+SELECT b.id,'SALDO_AWAL',b.stok,b.stok,b.tanggal_kadaluarsa FROM bahan_baku b
+WHERE b.stok>0 AND NOT EXISTS(SELECT 1 FROM lot_bahan l WHERE l.bahan_baku_id=b.id);
+-- Pencatatan pendapatan historis, aman diulang (tidak menimpa entri yang sudah tercatat).
+INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah)
+SELECT id,DATE(tanggal),total_bayar FROM transaksi_penjualan WHERE status_pembayaran='TERVERIFIKASI' AND status_pesanan='SELESAI'
+ON DUPLICATE KEY UPDATE transaksi_id=VALUES(transaksi_id);
+
+-- Jalankan pada database tahap 2 yang aktif. Aman dijalankan kembali.
+CREATE TABLE IF NOT EXISTS profil_toko_lokasi (
+ id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+ maps_url VARCHAR(2048) NULL,
+ foto_toko VARCHAR(255) NULL,
+ jadwal_json TEXT NOT NULL,
+ CONSTRAINT fk_profil_toko_lokasi FOREIGN KEY(id) REFERENCES pengaturan_toko(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS voucher_ongkir_snapshot (
+ transaksi_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+ batas_potongan DECIMAL(12,2) NOT NULL,
+ CONSTRAINT fk_voucher_ongkir_snapshot FOREIGN KEY(transaksi_id) REFERENCES transaksi_penjualan(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -159,6 +159,24 @@ function e(?string $value): string {
     ENT_QUOTES,
     'UTF-8');
 }
+function chat_message_html(string $message): string {
+    $parts = preg_split('~(https?://[^\s<]+)~i', $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
+    $html = '';
+    foreach ($parts as $part) {
+        if (preg_match('~^https?://~i', $part)) {
+            $url = rtrim($part, '.,!?;:)');
+            $suffix = substr($part, strlen($url));
+            $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+            if (filter_var($url, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true)) {
+                $safe = e($url);
+                $html .= '<a href="'.$safe.'" target="_blank" rel="noopener noreferrer">'.$safe.'</a>'.e($suffix);
+                continue;
+            }
+        }
+        $html .= e($part);
+    }
+    return nl2br($html, false);
+}
 /**
  * Ikon SVG inline (gaya outline 24x24) — satu sumber ikon untuk seluruh aplikasi.
  * Pemakaian: <?= icon('search') ?> atau <?= icon('star', ['class' => 'is-empty']) ?>
@@ -223,6 +241,14 @@ array $attrs = []): string {
         'list' => '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
         'sparkles' => '<path d="M12 3v4M12 13v4M3 10h4M13 10h4"/><path d="m5.6 3.6 2 2M16.4 14.4l2 2M16.4 5.6l2-2M5.6 16.4l2 2"/>',
         'coffee' => '<path d="M4 8h13v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M17 9h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M7 3v2M11 3v2"/>',
+        'arrow-left' => '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+        'book-open' => '<path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H12v17H5.5A2.5 2.5 0 0 0 3 22V5.5Z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H12v17h6.5A2.5 2.5 0 0 1 21 22V5.5Z"/>',
+        'boxes' => '<path d="m3 7 5-3 5 3-5 3-5-3Z"/><path d="M3 7v6l5 3 5-3V7"/><path d="m11 15 5-3 5 3-5 3-5-3Z"/><path d="M11 15v5l5 3 5-3v-5"/>',
+        'chart-no-axes-combined' => '<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/><path d="M16 6h4v4"/>',
+        'newspaper' => '<path d="M4 4h14v16H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M18 8h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/><path d="M7 8h8M7 12h8M7 16h5"/>',
+        'notebook-pen' => '<path d="M4 4h11a2 2 0 0 1 2 2v3"/><path d="M4 4v16h8"/><path d="M8 4v16"/><path d="m15 14 4-4 3 3-4 4-4 1 1-4Z"/>',
+        'package-plus' => '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/><path d="M17 3v6M14 6h6"/>',
+        'x-circle' => '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
         ];
     }
     if (!isset($set[$name])) return '';
@@ -242,8 +268,7 @@ function csrf_field(): string {
     return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">';
 }
 function verify_csrf(): void {
-    if (!hash_equals($_SESSION['_csrf'] ?? '',
-    $_POST['_csrf'] ?? '')) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || empty($_SESSION['_csrf']) || !is_string($_POST['_csrf'] ?? null) || !hash_equals($_SESSION['_csrf'], $_POST['_csrf'])) {
         http_response_code(419);
         exit('CSRF token tidak valid.');
     }
@@ -325,85 +350,61 @@ function rupiah(float|int|string|null $value): string {
 }
 function order_status_label(string $status): string {
     return [
-    'MENUNGGU_PEMBAYARAN' => 'Menunggu Pembayaran',
-    'MENUNGGU_KONFIRMASI' => 'Menunggu Konfirmasi',
-    'DIPROSES' => 'Diproses',
-    'DIKEMAS' => 'Dikemas',
-    'SEDANG_DIANTAR' => 'Dikirim',
-    'SIAP_DIAMBIL' => 'Siap Diambil',
-    'SELESAI' => 'Selesai',
-    'DIBATALKAN' => 'Dibatalkan',
-    ][$status] ?? ucwords(strtolower(str_replace('_',
-    ' ',
-    $status)));
+        'MENUNGGU_PEMBAYARAN' => 'Menunggu Pembayaran',
+        'MENUNGGU_KONFIRMASI' => 'Menunggu Konfirmasi Admin',
+        'DITERIMA' => 'Pesanan Diterima',
+        'DIPROSES' => 'Sedang Diproses',
+        'SIAP_DIANTAR' => 'Siap Diantar',
+        'DIKIRIM' => 'Sedang Dikirim',
+        'SIAP_DIAMBIL' => 'Siap Diambil',
+        'SIAP_DISAJIKAN' => 'Siap Disajikan',
+        'DISAJIKAN' => 'Sudah Disajikan',
+        'DIKEMAS' => 'Dikemas',
+        'SEDANG_DIANTAR' => 'Sedang Diantar',
+        'SELESAI' => 'Selesai',
+        'DIBATALKAN' => 'Dibatalkan',
+    ][$status] ?? ucwords(strtolower(str_replace('_', ' ', $status)));
 }
 function order_type_label(string $type): string {
-    return ['DINE_IN' => 'Dine-in',
-    'TAKEAWAY' => 'Takeaway',
-    'DELIVERY' => 'Delivery'][$type] ?? $type;
+    return ['DINE_IN' => 'Dine-in', 'TAKEAWAY' => 'Takeaway', 'DELIVERY' => 'Delivery'][$type] ?? $type;
 }
-/**
- * Langkah tracker pesanan. state: done | current | pending.
- * @return array<int,array{label:string,state:string}>
- */
-function order_progress(string $status,
-string $type): array {
-    if ($status === 'DIBATALKAN') {
-        return [['label' => 'Dibatalkan',
-        'state' => 'current']];
-    }
+/** Langkah tracker pesanan; state: done | current | pending. */
+function order_progress(string $status, string $type): array {
+    if ($status === 'DIBATALKAN') return [['label' => 'Dibatalkan', 'state' => 'current']];
     if ($type === 'DELIVERY') {
         $steps = [
-        ['Diterima',
-        ['MENUNGGU_PEMBAYARAN',
-        'MENUNGGU_KONFIRMASI']],
-        ['Diproses',
-        ['DIPROSES']],
-        ['Dikemas',
-        ['DIKEMAS']],
-        ['Dikirim',
-        ['SEDANG_DIANTAR']],
-        ['Tiba',
-        ['SELESAI']],
+            ['Pesanan Masuk', ['MENUNGGU_PEMBAYARAN', 'MENUNGGU_KONFIRMASI']],
+            ['Diterima', ['DITERIMA']],
+            ['Diproses', ['DIPROSES']],
+            ['Siap Diantar', ['SIAP_DIANTAR', 'DIKEMAS']],
+            ['Dikirim', ['DIKIRIM', 'SEDANG_DIANTAR']],
+            ['Selesai', ['SELESAI']],
         ];
-    }  elseif ($type === 'TAKEAWAY') {
+    } elseif ($type === 'TAKEAWAY') {
         $steps = [
-        ['Diterima',
-        ['MENUNGGU_PEMBAYARAN',
-        'MENUNGGU_KONFIRMASI']],
-        ['Diproses',
-        ['DIPROSES']],
-        ['Siap Diambil',
-        ['SIAP_DIAMBIL']],
-        ['Selesai',
-        ['SELESAI']],
+            ['Pesanan Masuk', ['MENUNGGU_PEMBAYARAN', 'MENUNGGU_KONFIRMASI']],
+            ['Diterima', ['DITERIMA']],
+            ['Diproses', ['DIPROSES']],
+            ['Siap Diambil', ['SIAP_DIAMBIL']],
+            ['Selesai', ['SELESAI']],
         ];
-    }  else {
+    } else {
         $steps = [
-        ['Diterima',
-        ['MENUNGGU_PEMBAYARAN',
-        'MENUNGGU_KONFIRMASI']],
-        ['Diproses',
-        ['DIPROSES']],
-        ['Disajikan',
-        ['SEDANG_DIANTAR']],
-        ['Selesai',
-        ['SELESAI']],
+            ['Pesanan Masuk', ['MENUNGGU_PEMBAYARAN', 'MENUNGGU_KONFIRMASI']],
+            ['Diterima', ['DITERIMA']],
+            ['Diproses', ['DIPROSES']],
+            ['Siap Disajikan', ['SIAP_DISAJIKAN']],
+            ['Disajikan', ['DISAJIKAN', 'SEDANG_DIANTAR']],
+            ['Selesai', ['SELESAI']],
         ];
     }
     $currentIndex = 0;
     foreach ($steps as $i => $step) {
-        if (in_array($status,
-        $step[1],
-        true)) {
-            $currentIndex = $i;
-            break;
-        }
+        if (in_array($status, $step[1], true)) { $currentIndex = $i; break; }
     }
     $out = [];
     foreach ($steps as $i => $step) {
-        $out[] = ['label' => $step[0],
-        'state' => $i < $currentIndex ? 'done' : ($i === $currentIndex ? 'current' : 'pending')];
+        $out[] = ['label' => $step[0], 'state' => $i < $currentIndex ? 'done' : ($i === $currentIndex ? 'current' : 'pending')];
     }
     return $out;
 }

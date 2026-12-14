@@ -30,6 +30,9 @@ class MenuModel extends BaseModel {
     public function saveCategory(string $name,
     ?int $id=null): void {
         if($id){
+            $exists=$this->db->prepare('SELECT id FROM kategori_menu WHERE id=? LIMIT 1');
+            $exists->execute([$id]);
+            if(!$exists->fetchColumn()) throw new RuntimeException('Kategori tidak ditemukan.');
             $this->db->prepare("UPDATE kategori_menu SET nama=? WHERE id=?")->execute([$name,
             $id]);
         } else{
@@ -43,6 +46,9 @@ class MenuModel extends BaseModel {
     float $price,
     ?int $id=null): void {
         if($id){
+            $exists=$this->db->prepare('SELECT id FROM topping WHERE id=? LIMIT 1');
+            $exists->execute([$id]);
+            if(!$exists->fetchColumn()) throw new RuntimeException('Topping tidak ditemukan.');
             $this->db->prepare("UPDATE topping SET nama=?,harga_tambahan=? WHERE id=?")->execute([$name,
             $price,
             $id]);
@@ -52,7 +58,14 @@ class MenuModel extends BaseModel {
         }
     }
     public function deleteTopping(int $id): void {
-        $this->db->prepare("DELETE FROM topping WHERE id=?")->execute([$id]);
+        $this->db->beginTransaction();
+        try {
+            $q=$this->db->prepare('SELECT id FROM topping WHERE id=? FOR UPDATE');$q->execute([$id]);
+            if (!$q->fetchColumn()) throw new RuntimeException('Topping tidak ditemukan.');
+            $q=$this->db->prepare('SELECT COUNT(*) FROM menu_topping WHERE topping_id=?');$q->execute([$id]);
+            if ((int)$q->fetchColumn()>0) throw new RuntimeException('Topping masih dipakai produk.');
+            $this->db->prepare("DELETE FROM topping WHERE id=?")->execute([$id]);$this->db->commit();
+        } catch(Throwable $e) { if($this->db->inTransaction())$this->db->rollBack();throw $e; }
     }
     public function allActive(): array {
         return $this->db->query("SELECT m.*, k.nama kategori, COALESCE(s.jumlah_stok,0) stok
@@ -72,16 +85,23 @@ class MenuModel extends BaseModel {
         $s->execute([$menuId]);
         return $s->fetchAll();
     }
+    public function toppingsGrouped(): array {
+        $rows = $this->db->query("SELECT mt.menu_id,t.* FROM menu_topping mt JOIN topping t ON t.id=mt.topping_id WHERE t.status_aktif=1 ORDER BY t.nama")->fetchAll();
+        $result = [];
+        foreach ($rows as $row) $result[(int)$row['menu_id']][] = $row;
+        return $result;
+    }
     public function categories(): array {
         return $this->db->query("SELECT * FROM kategori_menu ORDER BY nama")->fetchAll();
     }
     public function save(array $d,
     ?int $id=null): int {
         if ($id) {
-            $s=$this->db->prepare("UPDATE menu SET kategori_id=?,nama_produk=?,deskripsi=?,harga=?,punya_topping=?,punya_level_pedas=?,foto=? WHERE id=?");
+            $s=$this->db->prepare("UPDATE menu SET kategori_id=?,nama_produk=?,deskripsi=?,satuan=?,harga=?,punya_topping=?,punya_level_pedas=?,foto=? WHERE id=?");
             $s->execute([$d['kategori_id'],
             $d['nama_produk'],
             $d['deskripsi']?:null,
+            ($d['satuan']??'')?:null,
             $d['harga'],
             $d['punya_topping'],
             $d['punya_level_pedas'],
@@ -89,10 +109,11 @@ class MenuModel extends BaseModel {
             $id]);
             return $id;
         }
-        $s=$this->db->prepare("INSERT INTO menu(kategori_id,nama_produk,deskripsi,harga,punya_topping,punya_level_pedas,foto) VALUES(?,?,?,?,?,?,?)");
+        $s=$this->db->prepare("INSERT INTO menu(kategori_id,nama_produk,deskripsi,satuan,harga,punya_topping,punya_level_pedas,foto) VALUES(?,?,?,?,?,?,?,?)");
         $s->execute([$d['kategori_id'],
         $d['nama_produk'],
         $d['deskripsi']?:null,
+        ($d['satuan']??'')?:null,
         $d['harga'],
         $d['punya_topping'],
         $d['punya_level_pedas'],

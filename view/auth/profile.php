@@ -35,9 +35,15 @@ require BASE_PATH.'/view/partials/header.php';
 
   <div class="profile-bonus-column">
     <section class="profile-form-card">
-      <span class="customer-eyebrow">PROMO PELANGGAN</span>
-      <h2>Voucher &amp; pesanan</h2>
-      <p>Kode voucher yang sedang aktif bisa langsung dipakai di halaman checkout. Potongan dihitung otomatis sesuai syarat voucher.</p>
+      <span class="customer-eyebrow">LOYALITAS PELANGGAN</span>
+      <h2>Poin &amp; tiket bonus</h2>
+      <div class="d-flex flex-wrap gap-3 mb-3">
+        <div><strong style="font-size:1.5rem"><?=number_format((int)($rewardPoints ?? 0))?></strong><small class="d-block text-muted-custom">Poin tersimpan</small></div>
+        <div><strong style="font-size:1.5rem"><?=number_format((int)($rewardTicketCount ?? 0))?></strong><small class="d-block text-muted-custom">Tiket tersedia</small></div>
+      </div>
+      <p>Satu produk berbayar menghasilkan satu poin setelah pesanan selesai. Poin yang terkumpul dapat ditukar menjadi tiket produk gratis dan digunakan pada checkout berikutnya.</p>
+      <h2 class="mt-4">Voucher &amp; pesanan</h2>
+      <p>Kode voucher yang sedang aktif bisa dipakai satu kali pada halaman checkout sesuai syarat dan masa berlaku voucher.</p>
       <div class="d-flex flex-wrap gap-2">
         <a class="landing-btn landing-btn-dark" href="<?=APP_URL?>/index.php?r=order/menu">Pesan menu</a>
         <a class="landing-btn landing-btn-light" href="<?=APP_URL?>/index.php?r=order/history">Riwayat pesanan</a>

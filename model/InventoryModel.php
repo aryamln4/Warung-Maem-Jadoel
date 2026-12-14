@@ -4,46 +4,117 @@ class InventoryModel extends BaseModel {
     public function all(): array {
         return $this->db->query("SELECT s.*,m.nama_produk,m.satuan,m.foto,m.status_aktif FROM stok_produk s JOIN menu m ON m.id=s.menu_id ORDER BY m.nama_produk")->fetchAll();
     }
-    /**
-     * Menetapkan stok akhir secara batch dari halaman inventori.
-     * Hanya produk yang nilainya berubah yang dicatat sebagai PENYESUAIAN.
-     */
-    public function setStocks(array $stocks): void {
+    /** Stok produk jadi dikelola terpisah; bahan baku dipotong otomatis saat pembayaran pesanan dikonfirmasi. */
+    public function adjustProduct(int $id, int $amount, string $mode, int $minimum, string $note=''): void {
+        if($id<1 || $minimum<0 || $minimum>2147483647 || $amount<0 || $amount>2147483647 || !in_array($mode,['MASUK','KELUAR','MINIMUM'],true) || ($mode!=='MINIMUM' && $amount===0)) throw new RuntimeException('Data stok tidak valid.');
         $this->db->beginTransaction();
         try {
-            $select=$this->db->prepare("SELECT jumlah_stok,menu_id FROM stok_produk WHERE id=? FOR UPDATE");
-            $update=$this->db->prepare("UPDATE stok_produk SET jumlah_stok=? WHERE id=?");
-            $log=$this->db->prepare("INSERT INTO kartu_stok(stok_produk_id,jenis,jumlah,keterangan) VALUES(?, 'PENYESUAIAN', ?, ?)");
-            foreach($stocks as $stockId=>$value){
-                $id=(int)$stockId;
-                if($id<=0) continue;
-                $new=(int)$value;
-                if($new<0) throw new RuntimeException('Stok tidak boleh negatif.');
-                $select->execute([$id]);
-                $row=$select->fetch();
-                if($row===false) throw new RuntimeException('Data stok produk tidak ditemukan.');
-                $current=(int)$row['jumlah_stok'];
-                $menuId=(int)$row['menu_id'];
-                if($new===$current) continue;
-                $update->execute([$new,
-                $id]);
-                $log->execute([$id,
-                abs($new-$current),
-                'Penyesuaian stok dari halaman inventori']);
-                // Sinkron resep: tambahan stok produk diteruskan ke stok bahan baku.
-                (new RecipeModel())->propagate($menuId,
-                $new-$current);
-            }
+            $q=$this->db->prepare('SELECT jumlah_stok,menu_id FROM stok_produk WHERE id=? FOR UPDATE');
+            $q->execute([$id]); $row=$q->fetch();
+            if(!$row) throw new RuntimeException('Produk tidak ditemukan.');
+            $current=(int)$row['jumlah_stok'];
+            $new=$mode==='MINIMUM'?$current:($mode==='KELUAR'?$current-$amount:$current+$amount);
+            if($new<0 || $new>2147483647) throw new RuntimeException('Jumlah stok di luar batas yang diizinkan.');
+            if($mode==='MINIMUM') $this->db->prepare('UPDATE stok_produk SET stok_minimum=? WHERE id=?')->execute([$minimum,$id]);
+            else $this->db->prepare('UPDATE stok_produk SET jumlah_stok=? WHERE id=?')->execute([$new,$id]);
+            if($mode!=='MINIMUM') $this->db->prepare('INSERT INTO kartu_stok(stok_produk_id,jenis,jumlah,keterangan) VALUES(?,?,?,?)')->execute([$id,$mode==='KELUAR'?'KELUAR':'MASUK',$amount,substr(($mode==='MASUK'?'Penambahan stok produk: ':'Pengurangan stok produk: ').$note,0,255)]);
             $this->db->commit();
-        } catch(Throwable $e){
-            if($this->db->inTransaction()) $this->db->rollBack();
-            throw $e;
-        }
+        } catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
-    /** Riwayat pembelian bahan terakhir (untuk tab Stok Bahan Baku). */
+    /** Koreksi bahan tanpa membukukan pembelian fiktif. */
+    public function adjustBahan(int $id,float $amount,string $mode,string $note='',?string $expiry=null): void {
+        $amount=round($amount,3);
+        if($id<1 || !is_finite($amount) || $amount<=0 || !in_array($mode,['add','subtract','discard'],true)) throw new RuntimeException('Jumlah perubahan tidak valid.');
+        $this->db->beginTransaction();
+        try {
+            $q=$this->db->prepare('SELECT stok,tanggal_kadaluarsa,archived_at FROM bahan_baku WHERE id=? FOR UPDATE');$q->execute([$id]);$row=$q->fetch();
+            if(!$row) throw new RuntimeException('Bahan tidak ditemukan.');
+            if(!empty($row['archived_at'])) throw new RuntimeException('Bahan sudah diarsipkan. Pulihkan terlebih dahulu untuk mengubah stok.');
+            if($mode==='add' && $expiry!==null && $expiry<date('Y-m-d')) throw new RuntimeException('Tanggal lot koreksi sudah kedaluwarsa.');
+            $new=round((float)$row['stok']+($mode==='add'?$amount:-$amount),3);
+            if($new<0 || $new>999999999.999) throw new RuntimeException('Jumlah stok di luar batas.');
+            $lots=new LotModel();
+            $lots->assertBalance($id,(float)$row['stok']);
+            if ($mode==='add') $lots->add($id,$amount,$expiry,'KOREKSI'); else $lots->consume($id,$amount,$mode==='subtract',$mode==='discard');
+            $this->db->prepare('UPDATE bahan_baku SET stok=? WHERE id=?')->execute([$new,$id]);
+            $this->db->prepare('INSERT INTO kartu_stok_bahan(bahan_baku_id,jenis,jumlah,keterangan) VALUES(?,?,?,?)')->execute([$id,$mode==='add'?'MASUK':'KELUAR',$amount,($mode==='discard'?'Pembuangan kedaluwarsa: ':'Koreksi: ').$note]);
+            $this->db->commit();
+        } catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+    /** Arsipkan bahan tanpa menghapus stok, resep, lot, atau riwayat keuangan. */
+    public function archiveBahan(int $id): void {
+        $this->db->beginTransaction();
+        try {
+            $q=$this->db->prepare('SELECT id,archived_at,(SELECT COUNT(*) FROM resep_produk r WHERE r.bahan_baku_id=bahan_baku.id) recipe_count FROM bahan_baku WHERE id=? FOR UPDATE');
+            $q->execute([$id]); $row=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$row) throw new RuntimeException('Bahan baku tidak ditemukan.');
+            if(!empty($row['archived_at'])) throw new RuntimeException('Bahan sudah berada di Arsip.');
+            if((int)$row['recipe_count']>0) throw new RuntimeException('Bahan masih digunakan dalam resep. Ubah resep produk terlebih dahulu sebelum mengarsipkan.');
+            $this->db->prepare('UPDATE bahan_baku SET archived_at=NOW() WHERE id=?')->execute([$id]);
+            $this->db->commit();
+        } catch(Throwable $e) { if($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
+    }
+
+    public function restoreBahan(int $id): void {
+        $this->db->beginTransaction();
+        try {
+            $q=$this->db->prepare('SELECT id,archived_at FROM bahan_baku WHERE id=? FOR UPDATE');
+            $q->execute([$id]); $row=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$row || empty($row['archived_at'])) throw new RuntimeException('Bahan tidak ditemukan di Arsip.');
+            $this->db->prepare('UPDATE bahan_baku SET archived_at=NULL WHERE id=?')->execute([$id]);
+            $this->db->commit();
+        } catch(Throwable $e) { if($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
+    }
+
+    /** Hapus saldo lot EXP saja; master bahan dan jejak audit tetap disimpan. */
+    public function discardExpiredBahan(int $id): float {
+        $this->db->beginTransaction();
+        try {
+            $q=$this->db->prepare('SELECT stok,archived_at FROM bahan_baku WHERE id=? FOR UPDATE');
+            $q->execute([$id]); $bahan=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$bahan || !empty($bahan['archived_at'])) throw new RuntimeException('Bahan EXP tidak ditemukan atau sudah diarsipkan.');
+            $lots=new LotModel();
+            $lots->assertBalance($id,(float)$bahan['stok']);
+            $select=$this->db->prepare('SELECT id,sisa FROM lot_bahan WHERE bahan_baku_id=? AND kedaluwarsa<CURDATE() AND sisa>0 ORDER BY kedaluwarsa,id FOR UPDATE');
+            $select->execute([$id]); $rows=$select->fetchAll(PDO::FETCH_ASSOC);
+            $qty=0.0; $update=$this->db->prepare('UPDATE lot_bahan SET sisa=0 WHERE id=? AND sisa=?');
+            foreach($rows as $lot){
+                $remaining=(float)$lot['sisa'];
+                if($remaining<=0) continue;
+                $update->execute([(int)$lot['id'],$remaining]);
+                if($update->rowCount()!==1) throw new RuntimeException('Saldo lot EXP berubah. Muat ulang halaman.');
+                $qty+=$remaining;
+            }
+            $qty=round($qty,3);
+            if($qty<=0) throw new RuntimeException('Tidak ada stok kedaluwarsa yang perlu dihapus.');
+            $new=round((float)$bahan['stok']-$qty,3);
+            if($new<0) throw new RuntimeException('Saldo bahan tidak konsisten.');
+            $this->db->prepare('UPDATE bahan_baku SET stok=? WHERE id=?')->execute([$new,$id]);
+            $this->db->prepare("INSERT INTO kartu_stok_bahan(bahan_baku_id,jenis,jumlah,keterangan) VALUES(?,'KELUAR',?,'Hapus stok EXP (pemusnahan)')")->execute([$id,$qty]);
+            $this->db->commit();
+            return $qty;
+        } catch(Throwable $e) { if($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
+    }
+
+    public function stockHistory(int $limit=10,int $offset=0): array {
+        $limit=max(1,min(10,$limit)); $offset=max(0,$offset);
+        $sql="SELECT k.id,k.tanggal,k.jenis,k.jumlah,k.keterangan,b.nama_bahan,b.satuan,
+                CASE WHEN k.keterangan LIKE 'Pembelian #%'
+                     THEN (SELECT p.total FROM pembelian_bahan p WHERE p.bahan_baku_id=k.bahan_baku_id AND p.id=CAST(SUBSTRING_INDEX(k.keterangan,'#',-1) AS UNSIGNED) LIMIT 1)
+                     ELSE NULL END AS total_pembelian
+            FROM kartu_stok_bahan k JOIN bahan_baku b ON b.id=k.bahan_baku_id
+            ORDER BY k.tanggal DESC,k.id DESC LIMIT {$limit} OFFSET {$offset}";
+        return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function stockHistoryCount(): int {
+        return (int)$this->db->query('SELECT COUNT(*) FROM kartu_stok_bahan')->fetchColumn();
+    }
+
+    /** Riwayat pembelian lama dipertahankan untuk kompatibilitas, tampilan baru memakai stockHistory(). */
     public function purchases(int $limit = 20): array {
         $limit = max(1, min(100, $limit));
-        return $this->db->query("SELECT p.*,b.nama_bahan,b.satuan FROM pembelian_bahan p JOIN bahan_baku b ON b.id=p.bahan_baku_id ORDER BY p.tanggal DESC,p.id DESC LIMIT {$limit}")->fetchAll();
+        return $this->db->query("SELECT p.*,b.nama_bahan,b.satuan,CASE WHEN l.sisa=l.jumlah_awal AND l.sisa>0 THEN 1 ELSE 0 END can_cancel FROM pembelian_bahan p JOIN bahan_baku b ON b.id=p.bahan_baku_id LEFT JOIN lot_bahan l ON l.pembelian_id=p.id ORDER BY p.tanggal DESC,p.id DESC LIMIT {$limit}")->fetchAll();
     }
 
     /**
@@ -55,7 +126,7 @@ class InventoryModel extends BaseModel {
     string $tanggal,
     string $keterangan = '',
     string $createdBy = 'admin',
-    ?float $hargaSatuan = null): int {
+    ?float $hargaTotal = null, ?string $expiry = null): int {
         $this->db->beginTransaction();
         try {
             $id = $this->insertPurchase($bahanId,
@@ -63,7 +134,7 @@ class InventoryModel extends BaseModel {
             $tanggal,
             $keterangan,
             $createdBy,
-            $hargaSatuan);
+            $hargaTotal,$expiry);
             $this->db->commit();
             return $id;
         } catch (Throwable $e) {
@@ -72,27 +143,31 @@ class InventoryModel extends BaseModel {
         }
     }
 
-    /** Buat bahan baru sekaligus mencatat stok awal sebagai pembelian. */
+    /** Buat bahan baru dengan saldo awal atau pembelian sesuai pilihan admin. */
     public function createBahan(array $d, string $createdBy = 'admin'): int {
         $this->db->beginTransaction();
         try {
             $q = $this->db->prepare('INSERT INTO bahan_baku(kode_produk,nama_bahan,tanggal_kadaluarsa,stok,satuan,harga) VALUES(?,?,?,0,?,?)');
             $q->execute([
-                trim((string)$d['kode_produk']),
+                'BB-'.strtoupper(bin2hex(random_bytes(12))),
                 trim((string)$d['nama_bahan']),
-                (string)$d['tanggal_kadaluarsa'],
+                $d['tanggal_kadaluarsa']??null,
                 (string)$d['satuan'],
-                max(0, (float)$d['harga']),
+                0.0,
             ]);
             $id = (int)$this->db->lastInsertId();
             $stok = max(0, (float)$d['stok']);
-            if ($stok > 0) {
+            if ($stok > 0 && ($d['initial_mode']??'opening')==='opening') {
+                (new LotModel())->add($id,$stok,$d['tanggal_kadaluarsa']??null,'SALDO_AWAL');
+                $this->db->prepare('UPDATE bahan_baku SET stok=? WHERE id=?')->execute([$stok,$id]);
+                $this->db->prepare("INSERT INTO kartu_stok_bahan(bahan_baku_id,jenis,jumlah,keterangan) VALUES(?,'MASUK',?,'Saldo awal bahan baru')")->execute([$id,$stok]);
+            } elseif ($stok > 0) {
                 $this->insertPurchase($id,
                 $stok,
                 date('Y-m-d'),
                 'Stok awal bahan baru',
                 $createdBy,
-                (float)$d['harga']);
+                (float)$d['harga_total'],$d['tanggal_kadaluarsa']??null);
             }
             $this->db->commit();
             return $id;
@@ -115,25 +190,27 @@ class InventoryModel extends BaseModel {
         if ($id < 1) throw new RuntimeException('Bahan baku tidak ditemukan.');
         $this->db->beginTransaction();
         try {
-            $exists = $this->db->prepare('SELECT id FROM bahan_baku WHERE id=? LIMIT 1 FOR UPDATE');
+            $exists = $this->db->prepare('SELECT id,satuan,stok,archived_at FROM bahan_baku WHERE id=? LIMIT 1 FOR UPDATE');
             $exists->execute([$id]);
-            if ($exists->fetchColumn() === false) {
+            if (!($current=$exists->fetch())) {
                 throw new RuntimeException('Bahan baku tidak ditemukan.');
             }
-            $this->db->prepare('UPDATE bahan_baku SET kode_produk=?,nama_bahan=?,tanggal_kadaluarsa=?,satuan=?,harga=? WHERE id=?')
+            if (!empty($current['archived_at'])) throw new RuntimeException('Pulihkan bahan dari Arsip sebelum mengedit.');
+            if($current['satuan']!==$d['satuan']) {
+                $q=$this->db->prepare('SELECT (SELECT COUNT(*) FROM resep_produk WHERE bahan_baku_id=?)+(SELECT COUNT(*) FROM kartu_stok_bahan WHERE bahan_baku_id=?)+(SELECT COUNT(*) FROM pembelian_bahan WHERE bahan_baku_id=?)+(SELECT COUNT(*) FROM lot_bahan WHERE bahan_baku_id=?)');$q->execute([$id,$id,$id,$id]);
+                if((float)$current['stok']!==0.0 || (int)$q->fetchColumn()>0) throw new RuntimeException('Satuan bahan dengan stok, resep atau riwayat tidak boleh diubah langsung. Buat bahan baru dengan satuan yang benar.');
+            }
+            $this->db->prepare('UPDATE bahan_baku SET nama_bahan=?,satuan=? WHERE id=?')
                 ->execute([
-                    trim((string)$d['kode_produk']),
                     trim((string)$d['nama_bahan']),
-                    (string)$d['tanggal_kadaluarsa'],
                     (string)$d['satuan'],
-                    max(0, (float)$d['harga']),
                     $id,
                 ]);
             $this->db->commit();
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             if ($e instanceof PDOException && $e->getCode() === '23000') {
-                throw new RuntimeException('Kode produk sudah dipakai bahan lain. Gunakan kode yang berbeda.');
+                throw new RuntimeException('Data bahan tidak dapat diperbarui karena konflik database.');
             }
             throw $e;
         }
@@ -146,21 +223,23 @@ class InventoryModel extends BaseModel {
     public function deleteBahan(int $id): void {
         $this->db->beginTransaction();
         try {
-            $s = $this->db->prepare("SELECT b.id,b.nama_bahan,
+            $s = $this->db->prepare("SELECT b.id,b.nama_bahan,b.archived_at,
                 (SELECT COUNT(*) FROM pembelian_bahan p WHERE p.bahan_baku_id=b.id) purchases,
                 (SELECT COUNT(*) FROM resep_produk r WHERE r.bahan_baku_id=b.id) recipes,
-                (SELECT COUNT(*) FROM kartu_stok_bahan k WHERE k.bahan_baku_id=b.id) stock_history
+                (SELECT COUNT(*) FROM kartu_stok_bahan k WHERE k.bahan_baku_id=b.id) stock_history,
+                (SELECT COUNT(*) FROM lot_bahan l WHERE l.bahan_baku_id=b.id) lot_history,b.stok
                 FROM bahan_baku b WHERE b.id=? LIMIT 1 FOR UPDATE");
             $s->execute([$id]);
             $row = $s->fetch();
             if (!$row) throw new RuntimeException('Bahan baku tidak ditemukan.');
+            if (empty($row['archived_at'])) throw new RuntimeException('Arsipkan bahan terlebih dahulu sebelum menghapus permanen.');
             if ((int)$row['purchases'] > 0) {
                 throw new RuntimeException('Bahan '.$row['nama_bahan'].' sudah punya riwayat pembelian. Riwayat harus dipertahankan agar laporan keuangan tetap akurat.');
             }
             if ((int)$row['recipes'] > 0) {
                 throw new RuntimeException('Bahan '.$row['nama_bahan'].' masih dipakai pada resep produk. Hapus bahan dari resep terlebih dahulu.');
             }
-            if ((int)$row['stock_history'] > 0) {
+            if ((int)$row['stock_history'] > 0 || (int)$row['lot_history'] > 0 || (float)$row['stok'] != 0) {
                 throw new RuntimeException('Bahan '.$row['nama_bahan'].' memiliki riwayat kartu stok. Riwayat stok tidak boleh dihapus; bahan ini tidak dapat dihapus.');
             }
             $this->db->prepare('DELETE FROM bahan_baku WHERE id=?')->execute([$id]);
@@ -184,6 +263,8 @@ class InventoryModel extends BaseModel {
             if ((float)$row['stok'] + 0.0001 < $qty) {
                 throw new RuntimeException('Stok bahan sudah terpakai sehingga pembelian tidak dapat dibatalkan. Lakukan penyesuaian stok manual.');
             }
+            (new LotModel())->assertBalance((int)$row['bahan_baku_id'],(float)$row['stok']);
+            (new LotModel())->cancelPurchase($purchaseId,$qty);
             $this->db->prepare('UPDATE bahan_baku SET stok=stok-? WHERE id=?')->execute([$qty, (int)$row['bahan_baku_id']]);
             $this->db->prepare("INSERT INTO kartu_stok_bahan(bahan_baku_id,jenis,jumlah,keterangan) VALUES(?,'KELUAR',?,?)")
                 ->execute([(int)$row['bahan_baku_id'], $qty, 'Pembatalan pembelian #'.$purchaseId]);
@@ -199,28 +280,45 @@ class InventoryModel extends BaseModel {
     }
 
     /** Internal: dijalankan di dalam transaksi aktif. */
+    /** Total nota adalah sumber nilai resmi; harga satuan hanya nilai turunan SQL. */
+    public static function purchaseAmounts(float $qty,float $total): array {
+        if (!is_finite($qty) || $qty<=0 || !is_finite($total) || $total<0 || $total>9999999999.99) {
+            throw new RuntimeException('Jumlah atau total pembelian tidak valid.');
+        }
+        $total=round($total,2);
+        $unit=round($total/$qty,2);
+        if ($unit>999999999999.99) throw new RuntimeException('Harga satuan hasil perhitungan melebihi batas database.');
+        return [$unit,$total];
+    }
+
     private function insertPurchase(int $bahanId,
     float $qty,
     string $tanggal,
     string $keterangan,
     string $createdBy,
-    ?float $hargaSatuan = null): int {
+    ?float $hargaTotal = null, ?string $expiry = null): int {
         $qty = round($qty, 3);
         if ($bahanId < 1 || $qty <= 0) throw new RuntimeException('Jumlah pembelian harus lebih dari nol.');
-        $b = $this->db->prepare('SELECT id,nama_bahan,satuan,harga FROM bahan_baku WHERE id=? LIMIT 1 FOR UPDATE');
+        $b = $this->db->prepare('SELECT id,nama_bahan,satuan,harga,tanggal_kadaluarsa,stok,archived_at FROM bahan_baku WHERE id=? LIMIT 1 FOR UPDATE');
         $b->execute([$bahanId]);
         $bahan = $b->fetch();
         if (!$bahan) throw new RuntimeException('Bahan baku tidak ditemukan.');
-        $harga = round($hargaSatuan !== null ? max(0, $hargaSatuan) : (float)$bahan['harga'], 2);
-        $total = round($qty * $harga, 2);
+        if (!empty($bahan['archived_at'])) throw new RuntimeException('Bahan sudah diarsipkan. Pulihkan terlebih dahulu untuk mencatat pembelian.');
+        (new LotModel())->assertBalance($bahanId,(float)$bahan['stok']);
+        if ($expiry!==null) { $date=DateTimeImmutable::createFromFormat('!Y-m-d',$expiry); if (!$date || $date->format('Y-m-d')!==$expiry || $expiry<date('Y-m-d')) throw new RuntimeException('Tanggal kedaluwarsa lot tidak valid.'); }
+        if(!is_finite($qty) || (float)$bahan['stok']+$qty>999999999.999) throw new RuntimeException('Jumlah stok melebihi batas.');
+        if ($hargaTotal===null) throw new RuntimeException('Harga total beli wajib diisi.');
+        [$harga,$total] = self::purchaseAmounts($qty,$hargaTotal);
         $this->db->prepare("INSERT INTO pembelian_bahan(bahan_baku_id,jumlah,harga_satuan,total,tanggal,status,keterangan,created_by) VALUES(?,?,?,?,?,'AKTIF',?,?)")
             ->execute([$bahanId, $qty, $harga, $total, $tanggal, trim($keterangan) ?: null, $createdBy]);
         $purchaseId = (int)$this->db->lastInsertId();
-        $this->db->prepare('UPDATE bahan_baku SET stok=stok+? WHERE id=?')->execute([$qty, $bahanId]);
+        (new LotModel())->add($bahanId,$qty,$expiry,'PEMBELIAN',$purchaseId);
+        $this->db->prepare('UPDATE bahan_baku SET stok=stok+?,harga=? WHERE id=?')->execute([$qty, $harga, $bahanId]);
         $this->db->prepare("INSERT INTO kartu_stok_bahan(bahan_baku_id,jenis,jumlah,keterangan) VALUES(?,'MASUK',?,?)")
             ->execute([$bahanId, $qty, 'Pembelian #'.$purchaseId]);
         $note = 'Pembelian '.$bahan['nama_bahan'].' '.$qty.' '.$bahan['satuan'];
         if (trim($keterangan) !== '') $note .= ' — '.trim($keterangan);
+        preg_match('/^.{0,255}/us',$note,$shortNote); $note=$shortNote[0]??'';
         $this->db->prepare("INSERT INTO keuangan(tanggal,jenis,sumber,kategori,jumlah,keterangan,bukti,created_by) VALUES(?,'PENGELUARAN','OPERASIONAL','Bahan Baku',?,?,?,?)")
             ->execute([$tanggal, $total, $note, 'PEMBELIAN-BAHAN#'.$purchaseId, $createdBy]);
         $keuanganId = (int)$this->db->lastInsertId();

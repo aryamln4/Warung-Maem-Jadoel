@@ -51,7 +51,8 @@ true);
 ?>
       <article class="ec-order-card" data-order-group="<?= $isDone ? 'done' : 'running' ?>">
         <div class="ec-order-head">
-          <span class="ec-status-chip st-<?=strtolower(e($o['status_pesanan']))?>"><?=e(order_status_label((string)$o['status_pesanan']))?></span>
+          <?php $historyStatusLabel = order_status_label((string)$o['status_pesanan']); if ($o['jenis_pesanan'] === 'DELIVERY' && in_array($o['status_pesanan'], ['MENUNGGU_PEMBAYARAN','MENUNGGU_KONFIRMASI'], true)) $historyStatusLabel = ($o['ongkir_status'] ?? '') === 'DIKONFIRMASI' ? 'Menunggu Pembayaran QRIS' : 'Menunggu Pemeriksaan Lokasi'; ?>
+          <span class="ec-status-chip st-<?=strtolower(e($o['status_pesanan']))?>"><?=e($historyStatusLabel)?></span>
           <small><?=date('d M Y · H:i',
 strtotime($o['tanggal']))?></small>
           <span class="ec-order-number">#<?=e($o['nomor_pesanan'])?></span>

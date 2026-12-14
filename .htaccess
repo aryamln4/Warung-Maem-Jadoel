@@ -10,7 +10,7 @@ DirectoryIndex index.php
     # Preserve the app's public asset URLs while files live under public/assets.
     RewriteRule ^assets/(.*)$ public/assets/$1 [L]
     # Internal source/config folders must not be served directly.
-    RewriteRule ^(config|controller|model|services|view|database|docs|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(config|controller|model|services|view|database|docs|vendor|tests)(/|$) - [F,L,NC]
 </IfModule>
 
 <IfModule mod_authz_core.c>

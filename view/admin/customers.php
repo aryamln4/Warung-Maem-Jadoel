@@ -1,20 +1,18 @@
-<?php $title='Pelanggan & Ulasan';
+<?php
+$initialTab=($_GET['tab']??'')==='ulasan' || (!isset($_GET['tab']) && (isset($_GET['status']) || isset($_GET['rating']) || isset($_GET['q']))) ? 'ulasan' : 'pelanggan';
+$title=$initialTab==='ulasan'?'Ulasan Pelanggan':'Pelanggan';
 require BASE_PATH.'/view/partials/header.php';
-$initialTab=($_GET['tab']??'')==='ulasan' || isset($_GET['status']) || isset($_GET['rating']) || isset($_GET['q']) ? 'ulasan' : 'pelanggan';
 ?>
 <div class="admin-content">
-  <div class="admin-tabs admin-master-switch" role="tablist" aria-label="Pelanggan dan ulasan">
-    <button type="button" class="admin-tab <?=$initialTab==='pelanggan'?'active':''?>" data-panel="pelanggan" role="tab" aria-selected="<?=$initialTab==='pelanggan'?'true':'false'?>">Pelanggan</button>
-    <button type="button" class="admin-tab <?=$initialTab==='ulasan'?'active':''?>" data-panel="ulasan" role="tab" aria-selected="<?=$initialTab==='ulasan'?'true':'false'?>">Ulasan</button>
-  </div>
-  <div class="admin-switch-hint"><span class="switch-dot"></span><span id="adminSwitchLabel"><?=$initialTab==='ulasan'?'Memoderasi ulasan pelanggan':'Mengelola data pelanggan'?></span><span class="switch-separator">•</span><span>Pilih tab untuk berganti tampilan tanpa meninggalkan halaman.</span></div>
-  <section id="pelanggan" class="admin-switch-panel <?=$initialTab==='pelanggan'?'is-active':''?>" data-panel-view="pelanggan" role="tabpanel">
+  <?php if($initialTab==='pelanggan'): ?>
+  <section id="pelanggan" class="admin-section-anchor">
     <section class="panel-card"><div class="panel-header"><div><span class="eyebrow">CRM pelanggan</span><h2 class="section-title mb-0">Akun Pelanggan</h2></div></div><div class="table-responsive admin-table-wrap"><table class="table admin-table align-middle mb-0"><thead><tr><th>Nama</th><th>Email</th><th>HP</th><th>Status</th><th>Aksi</th></tr></thead><tbody><?php if(!$customers): ?><tr><td colspan="5" class="text-center py-4">Belum ada pelanggan.</td></tr><?php else: foreach($customers as $c): ?><tr><td><?=e($c['nama'])?></td><td><?=e($c['email'])?></td><td><?=e($c['no_hp']??'-')?></td><td><?=e($c['status'])?></td><td><form method="post" action="<?=APP_URL?>/index.php?r=admin/toggle-customer"><?=csrf_field()?><input type="hidden" name="id" value="<?=$c['id']?>"><input type="hidden" name="status" value="<?=$c['status']==='AKTIF'?'DIBLOKIR':'AKTIF'?>"><button class="btn btn-sm btn-outline-danger"><?=$c['status']==='AKTIF'?'Blokir':'Aktifkan'?></button></form></td></tr><?php endforeach;
 endif;
 ?></tbody></table></div></section>
   </section>
-  <section id="ulasan" class="admin-switch-panel review-admin-area <?=$initialTab==='ulasan'?'is-active':''?>" data-panel-view="ulasan" role="tabpanel">
-    <section class="panel-card mb-3"><div class="panel-header"><div><span class="eyebrow">Tampilan ulasan</span><h2 class="section-title mb-0">Ulasan Pelanggan</h2><p class="text-secondary mb-0 mt-2">Admin hanya dapat menampilkan atau menyembunyikan ulasan. Rata-rata publik <?=number_format((float)$stats['rata'],
+  <?php else: ?>
+  <section id="ulasan" class="review-admin-area">
+    <section class="panel-card mb-3"><div class="panel-header"><div><span class="eyebrow">Tampilan ulasan</span><h2 class="section-title mb-0">Daftar Ulasan</h2><p class="text-secondary mb-0 mt-2">Admin hanya dapat menampilkan atau menyembunyikan ulasan. Rata-rata publik <?=number_format((float)$stats['rata'],
 1,
 ',',
 '.')?>/5 dari <?= (int)$stats['jumlah']?> ulasan yang ditampilkan.</p></div></div>
@@ -34,10 +32,8 @@ $i--): ?><option value="<?=$i?>" <?=$rating===$i?'selected':''?>><?=$i?> bintang
 ?></div></article><?php endforeach;
 ?>
   </section>
+  <?php endif; ?>
 </div>
-<script>
-(function(){const tabs=[...document.querySelectorAll('.admin-master-switch .admin-tab')],panels=[...document.querySelectorAll('.admin-switch-panel')],label=document.getElementById('adminSwitchLabel');function activate(name,hash=true){tabs.forEach(t=>{const on=t.dataset.panel===name;t.classList.toggle('active',on);t.setAttribute('aria-selected',on?'true':'false')});panels.forEach(p=>p.classList.toggle('is-active',p.dataset.panelView===name));if(label)label.textContent=name==='ulasan'?'Memoderasi ulasan pelanggan':'Mengelola data pelanggan';if(hash)history.replaceState(null,'','#'+name)}tabs.forEach(t=>t.addEventListener('click',()=>activate(t.dataset.panel)));const requested=location.hash.replace('#','');activate(['pelanggan','ulasan'].includes(requested)?requested:<?=json_encode($initialTab)?>,false)})();
-</script>
 <style>
 /* Perapihan khusus tab Ulasan: beri ruang konsisten agar teks tidak menempel ke tepi kartu. */
 .review-admin-area { min-width: 0; }

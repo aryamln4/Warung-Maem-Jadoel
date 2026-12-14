@@ -1,13 +1,8 @@
-<?php $title = 'Chat Pelanggan';
+<?php $title = 'Chat';
 require BASE_PATH.'/view/partials/header.php';
 ?>
 <div class="admin-content">
-  <div class="page-heading">
-    <div>
-      <span class="eyebrow">PUSAT KOMUNIKASI</span>
-      <h1 class="page-title mb-0">Chat pelanggan</h1>
-      <p class="page-subtitle mb-0">Satu ruang chat untuk setiap pesanan. Balas dari sini agar riwayat tetap rapi.</p>
-    </div>
+  <div class="admin-chat-toolbar">
     <a class="btn btn-secondary-soft" href="<?=APP_URL?>/index.php?r=admin/orders"><?= icon('receipt') ?> Papan pesanan</a>
   </div>
 

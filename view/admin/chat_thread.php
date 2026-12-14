@@ -1,13 +1,8 @@
-<?php $title = 'Chat · '.($thread['pelanggan'] ?? 'Pelanggan');
+<?php $title = 'Chat';
 require BASE_PATH.'/view/partials/header.php';
 ?>
 <div class="admin-content">
-  <div class="page-heading">
-    <div>
-      <span class="eyebrow">PERCAKAPAN PESANAN</span>
-      <h1 class="page-title mb-0"><?=e($thread['pelanggan'] ?? 'Pelanggan')?></h1>
-      <p class="page-subtitle mb-0">Pesanan #<?=e($thread['nomor_pesanan'])?> · <?=rupiah($thread['total_bayar'])?>. Balasan dikirim langsung ke akun pelanggan.</p>
-    </div>
+  <div class="admin-chat-toolbar">
     <a class="btn btn-secondary-soft" href="<?=APP_URL?>/index.php?r=admin/chat"><?= icon('chat') ?> Semua chat</a>
   </div>
 
@@ -72,7 +67,7 @@ require BASE_PATH.'/view/partials/header.php';
         <?php foreach($messages as $m): $me=$m['pengirim']==='ADMIN';
 ?>
           <div class="ec-msg <?=$me?'me':''?>" data-message-id="<?=(int)$m['id']?>">
-            <div class="ec-msg-bubble"><?=nl2br(e($m['isi']))?></div>
+            <div class="ec-msg-bubble"><?=chat_message_html((string)$m['isi'])?></div>
             <small><?=date('d M H:i',
 strtotime($m['created_at']))?><?= $me && !empty($m['dibaca_pelanggan_at']) ? ' · Dibaca' : '' ?></small>
           </div>
