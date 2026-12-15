@@ -88,6 +88,7 @@ $storeName = trim((string)($storeSettings['nama_toko'] ?? '')) ?: 'Warung Maem J
 $storeAddress = trim((string)($storeSettings['alamat'] ?? '')) ?: 'Alamat toko belum diatur oleh admin.';
 $storeMapUrl = StoreLocationRules::safeMaps($storeSettings['maps_url'] ?? '');
 $storePhoto = StoreLocationRules::photo($storeSettings);
+$storePhotoUrl = StoreLocationRules::imageUrl($storePhoto);
 $weeklyHours = StoreLocationRules::weeklySummary($storeSettings);
 $storeToday = StoreLocationRules::todayLabel($storeSettings);
 require BASE_PATH.'/view/partials/header.php';
@@ -148,7 +149,7 @@ require BASE_PATH.'/view/partials/header.php';
           <div class="info-location-services"><strong>Jenis layanan</strong><div><span>Dine-in</span><span>Takeaway</span><span>Delivery</span></div><p>Untuk Delivery, biaya pengiriman diperiksa dan dikonfirmasi admin sebelum pelanggan menyelesaikan pembayaran.</p></div>
         </article>
         <aside class="info-content-card info-location-side">
-          <?php if ($storePhoto): ?><img class="info-location-photo" src="<?=APP_URL.'/'.e($storePhoto)?>" alt="Foto <?=e($storeName)?>" loading="lazy"><?php else: ?><div class="info-location-photo-placeholder"><?=icon('store')?><span>Foto toko belum tersedia</span></div><?php endif; ?>
+          <?php if ($storePhotoUrl): ?><img class="info-location-photo" src="<?=e($storePhotoUrl)?>" alt="Foto <?=e($storeName)?>" loading="lazy"><?php else: ?><div class="info-location-photo-placeholder"><?=icon('store')?><span>Foto toko belum tersedia</span></div><?php endif; ?>
           <h2>Jam operasional</h2>
           <?php if ($weeklyHours): ?>
             <div class="info-hours-list"><?php foreach ($weeklyHours as $group): ?><div><strong><?=e($group['days'])?></strong><span><?=e($group['hours'])?></span></div><?php endforeach; ?></div>

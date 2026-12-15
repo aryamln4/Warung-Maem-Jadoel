@@ -62,7 +62,7 @@ strtotime($o['tanggal']))?></small>
           <?php $first=$o['grouped_items'][0]??null;
 ?>
           <span class="ec-order-thumb">
-            <?php if($first && !empty($first['foto'])): ?><img src="<?=APP_URL.'/'.e($first['foto'])?>" alt=""><?php else: ?><span><?=e($first['nama_produk'] ?? 'MAEM')?></span><?php endif;
+            <?php if($first && ($photoUrl=StoreLocationRules::imageUrl($first['foto']??''))): ?><img src="<?=e($photoUrl)?>" alt=""><?php else: ?><span><?=e($first['nama_produk'] ?? 'MAEM')?></span><?php endif;
 ?>
           </span>
           <div class="ec-order-info">

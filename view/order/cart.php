@@ -27,7 +27,7 @@ require BASE_PATH.'/view/partials/header.php';
 ?>
           <article class="ec-cart-row" style="<?= $inactive ? 'opacity:.6' : '' ?>">
             <div class="ec-cart-thumb">
-              <?php if(!empty($i['foto'])): ?><img src="<?=APP_URL.'/'.e($i['foto'])?>" alt="<?=e($i['nama_produk'])?>"><?php else: ?><span><?=e($i['kategori'])?></span><?php endif;
+              <?php if($photoUrl=StoreLocationRules::imageUrl($i['foto']??'')): ?><img src="<?=e($photoUrl)?>" alt="<?=e($i['nama_produk'])?>"><?php else: ?><span><?=e($i['kategori'])?></span><?php endif;
 ?>
             </div>
             <div class="ec-cart-info">

@@ -1988,3 +1988,29 @@ html body.admin-layout-body .wmj-dashboard-quick-grid>a small { font-size: .68re
     flex: 1 1 130px;
   }
 }
+
+
+/* Logo admin memakai lencana bulat yang sama dengan header publik. */
+.admin-layout-body .brand-logo.admin-brand-logo {
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  background: #fffdf9 !important;
+  border: 1px solid #c99545 !important;
+  box-shadow: 0 5px 14px rgba(89, 57, 23, .14) !important;
+}
+.admin-layout-body .brand-logo.admin-brand-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  display: block;
+}
+
+.public-layout-body .brand-logo.public-brand-logo,
+.auth-layout-body .brand-logo.public-brand-logo {
+  border-radius: 50% !important;
+  overflow: hidden !important;
+}
+.brand-logo.public-brand-logo img,
+.ec-brand-logo img {
+  object-fit: contain !important;
+}

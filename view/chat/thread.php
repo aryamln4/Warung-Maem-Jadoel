@@ -22,7 +22,7 @@ require BASE_PATH.'/view/partials/header.php';
 ?>
           <a class="ec-chat-item <?=$active?'active':''?>" href="<?=APP_URL?>/index.php?r=chat/thread&id=<?=$t['id']?>">
             <span class="ec-chat-item-thumb">
-              <?php if(!empty($t['foto'])): ?><img src="<?=APP_URL.'/'.e($t['foto'])?>" alt=""><?php else: ?><?= icon('receipt') ?><?php endif;
+              <?php if($photoUrl=StoreLocationRules::imageUrl($t['foto']??'')): ?><img src="<?=e($photoUrl)?>" alt=""><?php else: ?><?= icon('receipt') ?><?php endif;
 ?>
             </span>
             <span class="ec-chat-item-copy">
@@ -54,7 +54,7 @@ require BASE_PATH.'/view/partials/header.php';
 
       <div class="ec-chat-context">
         <span class="ec-chat-item-thumb">
-          <?php if(!empty($thread['foto'])): ?><img src="<?=APP_URL.'/'.e($thread['foto'])?>" alt=""><?php else: ?><?= icon('receipt') ?><?php endif;
+          <?php if($photoUrl=StoreLocationRules::imageUrl($thread['foto']??'')): ?><img src="<?=e($photoUrl)?>" alt=""><?php else: ?><?= icon('receipt') ?><?php endif;
 ?>
         </span>
         <div class="ec-chat-context-copy">

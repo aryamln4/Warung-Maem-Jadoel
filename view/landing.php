@@ -16,6 +16,7 @@ $storeName=trim((string)($storeSettings['nama_toko']??'')) ?: 'Warung Maem Jadoe
 $storeSchedule=StoreLocationRules::savedSchedule($storeSettings);
 $storeMapUrl=StoreLocationRules::safeMaps($storeSettings['maps_url']??'');
 $storePhoto=StoreLocationRules::photo($storeSettings);
+$storePhotoUrl=StoreLocationRules::imageUrl($storePhoto);
 $ratings=array_map(static fn($r)=>(int)$r['rating'], $publicReviews);
 $reviewRating=$ratings ? number_format(array_sum($ratings)/count($ratings),1,',','.').' / 5' : 'Belum ada';
 $referenceLanding=true;
@@ -294,9 +295,8 @@ strtotime($r['created_at']))?></small></article><?php endforeach;
       </div>
       <?php if ($storeMapUrl): ?><a class="landing-outline-btn" href="<?=e($storeMapUrl)?>" target="_blank" rel="noopener noreferrer"><?=icon('map-pin')?> Buka lokasi di Google Maps</a>
       <?php else: ?><p>Lokasi Google Maps belum diatur.</p><?php endif; ?>
-      <a class="landing-outline-btn" href="<?=APP_URL?>/index.php?r=info/location">Detail alamat &amp; jam operasional <?=icon('arrow-right')?></a>
     </div>
-      <div class="store-location-media wmj-store-photo"><?php if($storePhoto): ?><img src="<?=APP_URL.'/'.e($storePhoto)?>" alt="Foto <?=e($storeName)?>" loading="lazy"><?php else: ?><div data-store-photo-placeholder><?=icon('store')?> Foto toko belum tersedia</div><?php endif; ?></div>
+      <div class="store-location-media wmj-store-photo"><?php if($storePhotoUrl): ?><img src="<?=e($storePhotoUrl)?>" alt="Foto <?=e($storeName)?>" loading="lazy"><?php else: ?><div data-store-photo-placeholder><?=icon('store')?> Foto toko belum tersedia</div><?php endif; ?></div>
   </div>
 </section>
 </main>

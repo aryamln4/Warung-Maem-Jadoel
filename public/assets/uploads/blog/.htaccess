@@ -1,9 +1,8 @@
-Options -ExecCGI
+# Perlindungan folder upload blog.
+# Aturan ini dibuat sederhana agar kompatibel
+# dengan shared hosting yang membatasi AllowOverride.
 <IfModule mod_authz_core.c>
-  <FilesMatch "\.(php[0-9]?|phtml|phar|cgi|pl|py|sh)$">
+  <FilesMatch "\.(php[0-9]?|phtml|phar|cgi|pl|py|sh|shtml|html?)$">
     Require all denied
   </FilesMatch>
-</IfModule>
-<IfModule mod_php.c>
-  php_flag engine off
 </IfModule>

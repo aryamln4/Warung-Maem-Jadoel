@@ -27,7 +27,7 @@ require BASE_PATH.'/view/partials/header.php';
         <a class="ec-chat-item" href="<?=APP_URL?>/index.php?r=admin/chat-thread&id=<?=$t['id']?>"
            data-chat-search="<?= e(strtolower(($t['pelanggan'] ?? '').' '.$t['nomor_pesanan'].' '.($t['last_message'] ?? ''))) ?>">
           <span class="ec-chat-item-thumb">
-            <?php if(!empty($t['foto'])): ?><img src="<?=APP_URL.'/'.e($t['foto'])?>" alt=""><?php else: ?><?= icon('receipt') ?><?php endif;
+            <?php if($photoUrl=StoreLocationRules::imageUrl($t['foto']??'')): ?><img src="<?=e($photoUrl)?>" alt=""><?php else: ?><?= icon('receipt') ?><?php endif;
 ?>
           </span>
           <span class="ec-chat-item-copy">

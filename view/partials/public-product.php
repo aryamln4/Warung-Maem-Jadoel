@@ -1,6 +1,7 @@
+<?php $productPhotoUrl=StoreLocationRules::imageUrl($m['foto']??''); ?>
         <article class="landing-menu-card" data-public-product data-category="<?=e($m['kategori'])?>">
           <div class="landing-menu-photo">
-            <?php if(!empty($m['foto'])): ?><img src="<?=APP_URL?>/<?=e($m['foto'])?>" alt="<?=e($m['nama_produk'])?>" loading="lazy"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
+            <?php if($productPhotoUrl): ?><img src="<?=e($productPhotoUrl)?>" alt="<?=e($m['nama_produk'])?>" loading="lazy"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
 ?>
           </div>
           <div class="landing-menu-info">
@@ -17,7 +18,7 @@
             <button type="button" class="landing-product-close" data-modal-close aria-label="Tutup"><?= icon('x') ?></button>
             <div class="landing-product-detail">
               <div class="landing-product-detail-photo">
-                <?php if(!empty($m['foto'])): ?><img src="<?=APP_URL?>/<?=e($m['foto'])?>" alt="<?=e($m['nama_produk'])?>" loading="lazy"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
+                <?php if($productPhotoUrl): ?><img src="<?=e($productPhotoUrl)?>" alt="<?=e($m['nama_produk'])?>" loading="lazy"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
 ?>
               </div>
               <div class="landing-product-detail-copy">

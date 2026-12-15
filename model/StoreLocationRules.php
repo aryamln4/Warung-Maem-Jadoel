@@ -74,9 +74,46 @@ final class StoreLocationRules {
         if ($start!==null) $labels[]=self::DAYS[$start].($start===$end?'':' – '.self::DAYS[$end]);
         return implode(', ',$labels);
     }
+    /**
+     * Normalisasi path foto dari database ke URL aset publik.
+     * Mendukung format relatif lama (uploads/..., images/..., public/assets/...)
+     * dan URL absolut dari domain website yang sama.
+     */
+    private static function normalizedImagePath($value): string {
+        if (!is_string($value) || trim($value)==='') return '';
+        $path=trim(str_replace('\\','/', $value));
+
+        if (preg_match('~^https?://~i', $path)) {
+            $parts=parse_url($path);
+            $appHost=strtolower((string)parse_url(defined('APP_URL')?APP_URL:'', PHP_URL_HOST));
+            $sourceHost=strtolower((string)($parts['host']??''));
+            if (!$parts || $sourceHost==='' || ($appHost!=='' && $sourceHost!==$appHost)) return '';
+            $path=(string)($parts['path']??'');
+        }
+
+        $path=ltrim($path,'/');
+        if (str_starts_with($path,'public/')) $path=substr($path,7);
+        if (str_starts_with($path,'uploads/')) $path='assets/'.$path;
+        elseif (str_starts_with($path,'images/')) $path='assets/'.$path;
+        elseif (str_starts_with($path,'menu/')) $path='assets/uploads/'.$path;
+        elseif (str_starts_with($path,'store/')) $path='assets/images/'.$path;
+
+        if (str_contains($path,'..') || preg_match('/[\\x00-\\x20\\x7f]/', $path)) return '';
+        $allowed='~^assets/(?:uploads/(?:menu|blog)/|images/(?:store|payment)/)[A-Za-z0-9._-]+\\.(?:jpe?g|png|webp|gif)$~iD';
+        return preg_match($allowed,$path)?$path:'';
+    }
+
+    public static function imageUrl($value): string {
+        $path=self::normalizedImagePath($value);
+        if ($path==='') return '';
+        $segments=explode('/',$path);
+        $encoded=implode('/',array_map('rawurlencode',$segments));
+        return (defined('APP_URL')?rtrim(APP_URL,'/'):'').'/'.$encoded;
+    }
+
     public static function photo(array $store): string {
-        $path=(string)($store['foto_toko']??'');
-        return preg_match('~^assets/images/store/[a-f0-9]{32}\.(jpg|png|webp)$~D',$path)?$path:'';
+        $path=self::normalizedImagePath($store['foto_toko']??'');
+        return preg_match('~^assets/images/store/[a-f0-9]{32}\\.(jpg|png|webp)$~iD',$path)?$path:'';
     }
     public static function shippingDiscount(float $fee, float $cap): float { return round($cap>0?min($fee,$cap):$fee,2); }
 }

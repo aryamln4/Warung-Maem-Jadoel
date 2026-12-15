@@ -4,7 +4,7 @@
 <a class="ec-btn ec-btn-sm ec-btn-light" href="<?=APP_URL?>/index.php?r=order/menu">Kembali ke menu</a> <a href="<?=APP_URL?>/index.php?r=customer/cart">Lihat keranjang</a>
 <?php if (!$items): ?><p>Belum ada menu favorit.</p><?php endif; ?>
 <div class="phase2-grid"><?php foreach($items as $item): ?><article class="panel-card phase2-card">
-<?php if($item['foto']): ?><img class="phase2-photo" loading="lazy" src="<?=APP_URL?>/<?=e($item['foto'])?>" alt="<?=e($item['nama_produk'])?>"><?php endif; ?>
+<?php if($photoUrl=StoreLocationRules::imageUrl($item['foto']??'')): ?><img class="phase2-photo" loading="lazy" src="<?=e($photoUrl)?>" alt="<?=e($item['nama_produk'])?>"><?php endif; ?>
 <h2><?=e($item['nama_produk'])?></h2><p><?=rupiah($item['harga'])?> · Stok <?=(int)$item['stok']?></p>
 <?php if((int)$item['status_aktif'] && (int)$item['stok']>0): ?><form method="post" action="<?=APP_URL?>/index.php?r=customer/wishlist-cart"><?=csrf_field()?><input type="hidden" name="menu_id" value="<?=(int)$item['menu_id']?>">
 <?php if($item['punya_level_pedas']): ?><label>Level pedas <select name="level_pedas" class="form-select"><?php for($i=0;$i<=5;$i++): ?><option value="<?=$i?>"><?=$i?></option><?php endfor; ?></select></label><?php endif; ?>

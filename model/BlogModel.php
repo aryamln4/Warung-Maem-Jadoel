@@ -8,7 +8,17 @@ final class BlogModel extends BaseModel {
 
     public function published(int $limit = 30): array {
         $limit = max(1, min(100, $limit));
-        return $this->db->query("SELECT * FROM blog_posts WHERE tanggal_publikasi<=CURDATE() ORDER BY tanggal_publikasi DESC,id DESC LIMIT {$limit}")->fetchAll();
+        // Gunakan tanggal aplikasi (APP_TIMEZONE, default Asia/Jakarta), bukan
+        // CURDATE() milik server MySQL yang zona waktunya dapat berbeda pada hosting.
+        $today = date('Y-m-d');
+        $q = $this->db->prepare(
+            "SELECT * FROM blog_posts
+             WHERE tanggal_publikasi <= ?
+             ORDER BY tanggal_publikasi DESC, id DESC
+             LIMIT {$limit}"
+        );
+        $q->execute([$today]);
+        return $q->fetchAll();
     }
 
     public function find(int $id): ?array {
@@ -18,8 +28,10 @@ final class BlogModel extends BaseModel {
     }
 
     public function findBySlug(string $slug): ?array {
-        $q = $this->db->prepare('SELECT * FROM blog_posts WHERE slug=? AND tanggal_publikasi<=CURDATE() LIMIT 1');
-        $q->execute([$slug]);
+        $q = $this->db->prepare(
+            'SELECT * FROM blog_posts WHERE slug=? AND tanggal_publikasi<=? LIMIT 1'
+        );
+        $q->execute([$slug, date('Y-m-d')]);
         return $q->fetch() ?: null;
     }
 

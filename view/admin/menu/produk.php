@@ -32,7 +32,7 @@
 
           <div class="photo-upload-field mt-4">
             <div class="photo-preview" id="photoPreview<?= $isEdit ? '-edit' : '' ?>">
-              <?php if($isEdit && !empty($editMenu['foto'])): ?><img src="<?=APP_URL.'/'.e($editMenu['foto'])?>" alt="<?=e($editMenu['nama_produk'])?>"><?php else: ?><div class="photo-placeholder"><strong>Foto produk</strong><span>JPG / PNG / WEBP<br>maks. 6 MB</span></div><?php endif;
+              <?php if($isEdit && ($editPhotoUrl=StoreLocationRules::imageUrl($editMenu['foto']??''))): ?><img src="<?=e($editPhotoUrl)?>" alt="<?=e($editMenu['nama_produk'])?>"><?php else: ?><div class="photo-placeholder"><strong>Foto produk</strong><span>JPG / PNG / WEBP<br>maks. 6 MB</span></div><?php endif;
 ?>
             </div>
             <div>
@@ -87,7 +87,7 @@ true);
 ?>
         <?php foreach($menus as $m): ?>
           <article class="admin-product-row <?=!(int)$m['status_aktif']?'is-inactive':''?>">
-            <div class="admin-product-thumb"><?php if(!empty($m['foto'])): ?><img src="<?=APP_URL.'/'.e($m['foto'])?>" alt="<?=e($m['nama_produk'])?>"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
+            <div class="admin-product-thumb"><?php if($menuPhotoUrl=StoreLocationRules::imageUrl($m['foto']??'')): ?><img src="<?=e($menuPhotoUrl)?>" alt="<?=e($m['nama_produk'])?>"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
 ?></div>
             <div class="admin-product-info"><div class="product-category"><?=e($m['kategori'])?></div><h3><?=e($m['nama_produk'])?></h3><strong>Rp <?=number_format($m['harga'],
 0,

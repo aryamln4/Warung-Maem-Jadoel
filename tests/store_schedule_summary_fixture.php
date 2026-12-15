@@ -6,6 +6,11 @@ define('BASE_PATH',dirname(__DIR__));define('APP_URL','http://127.0.0.1:8765');
 function e($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}function csrf_field(){return '<input type="hidden" name="_csrf" value="test">';}function icon($s){return '<span></span>';}function asset_version($s){return 'test';}function flash($s){return null;}function rupiah($v){return 'Rp '.number_format($v,0,',','.');}
 class ShippingModel{function settings(){ $week=array_fill(1,7,['status'=>'open','open'=>'09:00','close'=>'17:00']);$week[6]=$week[7]=['status'=>'closed','open'=>'','close'=>''];return ['nama_toko'=>'Toko Uji Baru','alamat'=>'Alamat Uji Baru','jam_buka'=>'09.00 - 17.00','ongkir_dasar'=>10000,'maps_url'=>'https://maps.app.goo.gl/test123','foto_toko'=>'assets/images/store/'.str_repeat('a',32).'.jpg','jadwal_json'=>json_encode($week)];}}
 class MenuModel{function featured(){return [];}function toppingsGrouped(){return [];}}class ReviewController{function publicList(){return [];}}class VoucherModel{function activeList($n){return [];}}
+class BlogModel{
+ private function sample(){return ['id'=>91,'judul'=>'Artikel Publik Uji','slug'=>'artikel-publik-uji','isi'=>'Isi artikel publik yang harus tampil pada landing dan halaman Blog Berita.','tanggal_publikasi'=>date('Y-m-d'),'gambar'=>'assets/uploads/blog/blog-3193986c9ca141ef367810bb.jpg'];}
+ function published($limit=30){return array_slice([$this->sample()],0,max(0,(int)$limit));}
+ function findBySlug($slug){return $slug==='artikel-publik-uji'?$this->sample():null;}
+}
 class ChatModel{function unreadForAdmin(){return 0;}function unreadForCustomer($id){return 0;}}class AuthModel{function findCustomer($id){return ['nama'=>'Pelanggan Uji','username'=>'uji','no_hp'=>'0812345'];}}class CartModel{function count($id){return 1;}}
 $storeSettings=(new ShippingModel())->settings();$_SESSION=[];
 switch($_GET['r']??'landing'){

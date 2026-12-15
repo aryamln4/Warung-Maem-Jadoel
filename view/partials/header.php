@@ -96,6 +96,9 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> — Warung Maem Jadoel</title>
+<link rel="icon" href="<?=APP_URL?>/assets/images/favicon.ico?v=<?=asset_version('assets/images/favicon.ico')?>" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="<?=APP_URL?>/assets/images/favicon-32x32.png?v=<?=asset_version('assets/images/favicon-32x32.png')?>">
+<link rel="apple-touch-icon" sizes="180x180" href="<?=APP_URL?>/assets/images/apple-touch-icon.png?v=<?=asset_version('assets/images/apple-touch-icon.png')?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
@@ -119,7 +122,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
     <aside class="admin-sidebar" id="adminSidebar">
         <div class="admin-brand">
             <a href="<?= APP_URL ?>/index.php?r=admin/dashboard" class="admin-brand-link">
-                <span class="brand-logo admin-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo.jpg" alt="Logo Warung Maem Jadoel"></span>
+                <span class="brand-logo admin-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo-bulat.png" alt="Logo Warung Maem Jadoel"></span>
                 <span>
                     <strong>Warung Maem Jadoel</strong>
                 </span>
@@ -217,7 +220,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
 <header class="ec-header">
     <div class="ec-header-inner">
         <a class="ec-brand" href="<?= APP_URL ?>/index.php?r=order/menu" aria-label="Warung Maem Jadoel">
-            <span class="ec-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo.jpg" alt="Logo Warung Maem Jadoel"></span>
+            <span class="ec-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo-bulat.png" alt="Logo Warung Maem Jadoel"></span>
             <span class="ec-brand-copy">
                 <strong>Warung Maem Jadoel</strong>
                 <small>ANEKA JAJANAN DENGAN CITARASA YANG AUTENTIK</small>
@@ -254,7 +257,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
 <header class="ec-header public-home-header">
     <div class="ec-header-inner">
         <a class="ec-brand" href="<?= APP_URL ?>/" aria-label="Warung Maem Jadoel">
-            <span class="ec-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo.jpg" alt="Logo Warung Maem Jadoel"></span>
+            <span class="ec-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo-bulat.png" alt="Logo Warung Maem Jadoel"></span>
             <span class="ec-brand-copy"><strong>Warung Maem Jadoel</strong><small>ANEKA JAJANAN DENGAN CITARASA YANG AUTENTIK</small></span>
         </a>
         <nav class="ec-nav public-home-nav" aria-label="Navigasi homepage">
@@ -300,7 +303,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
   <button type="button" class="auth-modal-close" data-modal-close aria-label="Tutup"><?= icon('x') ?></button>
   <div class="auth-modal-brand">
-   <span class="auth-modal-logo"><img src="<?=APP_URL?>/assets/images/Logo.jpg" alt="Logo Warung Maem Jadoel"></span>
+   <span class="auth-modal-logo"><img src="<?=APP_URL?>/assets/images/Logo-bulat.png" alt="Logo Warung Maem Jadoel"></span>
    <span><strong>Warung Maem Jadoel</strong><small>ANEKA JAJANAN DENGAN CITARASA YANG AUTENTIK</small></span>
   </div>
   <div class="auth-modal-eyebrow">SELAMAT DATANG KEMBALI</div><h2 id="loginModalTitle">Masuk ke akunmu</h2><p class="auth-modal-subtitle">Masuk dengan email dan kata sandi akunmu.</p>
@@ -321,7 +324,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
   <button type="button" class="forgot-modal-close" data-modal-close aria-label="Tutup"><?= icon('x') ?></button>
   <div class="forgot-modal-brand">
-    <span class="forgot-modal-logo"><img src="<?=APP_URL?>/assets/images/Logo.jpg" alt="Logo Warung Maem Jadoel"></span>
+    <span class="forgot-modal-logo"><img src="<?=APP_URL?>/assets/images/Logo-bulat.png" alt="Logo Warung Maem Jadoel"></span>
     <span><strong>Warung Maem Jadoel</strong><small>ANEKA JAJANAN DENGAN CITARASA YANG AUTENTIK</small></span>
   </div>
   <div class="forgot-modal-eyebrow">PULIHKAN AKUN ANDA</div>
@@ -342,7 +345,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
  <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content auth-register-content">
   <button type="button" class="auth-modal-close" data-modal-close aria-label="Tutup"><?= icon('x') ?></button>
   <div class="auth-modal-brand">
-   <span class="auth-modal-logo"><img src="<?=APP_URL?>/assets/images/Logo.jpg" alt="Logo Warung Maem Jadoel"></span>
+   <span class="auth-modal-logo"><img src="<?=APP_URL?>/assets/images/Logo-bulat.png" alt="Logo Warung Maem Jadoel"></span>
    <span><strong>Warung Maem Jadoel</strong><small>ANEKA JAJANAN DENGAN CITARASA YANG AUTENTIK</small></span>
   </div>
   <div class="auth-modal-eyebrow">GABUNG BERSAMA KAMI</div><h2 id="registerModalTitle">Buat akun baru</h2><p class="auth-modal-subtitle">Simpan riwayat pesanan dan nikmati promo voucher.</p>
@@ -371,7 +374,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
 
 <header class="auth-header">
     <a class="public-brand" href="<?= APP_URL ?>/">
-        <span class="brand-logo public-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo.jpg" alt="Logo Warung Maem Jadoel"></span>
+        <span class="brand-logo public-brand-logo"><img src="<?= APP_URL ?>/assets/images/Logo-bulat.png" alt="Logo Warung Maem Jadoel"></span>
         <span>
             <strong>Warung Maem Jadoel</strong>
             <small>ANEKA JAJANAN DENGAN CITARASA YANG AUTENTIK</small>

@@ -139,13 +139,13 @@ $selectedAddressId = (int)($selectedAddressId ?? 0);
           <?php $displayItems = $this->orders->groupItems($checkout['items']); ?>
           <?php foreach ($displayItems as $item): ?>
             <div class="wmj-checkout-summary-item">
-              <span class="ec-chat-item-thumb"><?php if (!empty($item['foto'])): ?><img src="<?=APP_URL.'/'.e($item['foto'])?>" alt=""><?php else: ?><?=icon('utensils')?><?php endif; ?></span>
+              <span class="ec-chat-item-thumb"><?php if ($itemPhotoUrl=StoreLocationRules::imageUrl($item['foto']??'')): ?><img src="<?=e($itemPhotoUrl)?>" alt=""><?php else: ?><?=icon('utensils')?><?php endif; ?></span>
               <span><strong><?=e($item['nama_produk'])?></strong><small><?=$item['qty']?> × <?=rupiah($item['subtotal']/max(1,(int)$item['qty']))?></small></span>
               <b><?=rupiah($item['subtotal'])?></b>
             </div>
           <?php endforeach; ?>
           <?php if (!empty($selectedRewardTicket)): ?>
-            <div class="wmj-checkout-summary-item is-bonus"><span class="ec-chat-item-thumb"><?=!empty($selectedRewardTicket['foto'])?'<img src="'.APP_URL.'/'.e($selectedRewardTicket['foto']).'" alt="">':icon('gift')?></span><span><strong><?=e($selectedRewardTicket['nama_produk'])?></strong><small>Tiket bonus</small></span><b>Gratis</b></div>
+            <div class="wmj-checkout-summary-item is-bonus"><span class="ec-chat-item-thumb"><?=($ticketPhotoUrl=StoreLocationRules::imageUrl($selectedRewardTicket['foto']??''))?'<img src="'.e($ticketPhotoUrl).'" alt="">':icon('gift')?></span><span><strong><?=e($selectedRewardTicket['nama_produk'])?></strong><small>Tiket bonus</small></span><b>Gratis</b></div>
           <?php endif; ?>
         </div>
         <div class="ec-summary-row"><span>Subtotal</span><strong><?=rupiah($checkout['total'])?></strong></div>

@@ -1,4 +1,4 @@
-                    <?php $stok = (int) ($menu['stok'] ?? 0);
+                    <?php $stok = (int) ($menu['stok'] ?? 0); $photoUrl=StoreLocationRules::imageUrl($menu['foto']??'');
 ?>
                     <article
                         class="customer-product-card"
@@ -12,8 +12,8 @@
                             aria-label="Lihat detail <?= e($menu['nama_produk']) ?>"
                         >
                             <div class="customer-product-image">
-                                <?php if (!empty($menu['foto'])): ?>
-                                    <img loading="lazy" decoding="async" src="<?= APP_URL ?>/<?= e($menu['foto']) ?>" alt="<?= e($menu['nama_produk']) ?>">
+                                <?php if ($photoUrl): ?>
+                                    <img loading="lazy" decoding="async" src="<?= e($photoUrl) ?>" alt="<?= e($menu['nama_produk']) ?>">
                                 <?php else: ?>
                                     <span><?= e($menu['kategori']) ?></span>
                                 <?php endif;
