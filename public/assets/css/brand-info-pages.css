@@ -1,0 +1,280 @@
+/* Halaman mandiri Promo dan Tentang Warung Maem Jadoel */
+.public-layout-body .wmj-brand-page {
+  display: grid;
+  gap: clamp(28px, 4vw, 42px);
+  width: 100%;
+}
+.public-layout-body .wmj-brand-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #94652c;
+  font-size: .66rem;
+  font-weight: 850;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.public-layout-body .wmj-brand-hero,
+.public-layout-body .wmj-about-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(220px, .75fr);
+  align-items: center;
+  gap: clamp(22px, 4vw, 42px);
+  padding: clamp(24px, 4vw, 42px);
+  border: 1px solid #eadfce;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #fffaf0 0%, #f7eddd 58%, #efe0c9 100%);
+  box-shadow: 0 16px 38px rgba(64, 43, 22, .06);
+  overflow: hidden;
+}
+.public-layout-body .wmj-brand-hero-copy h2,
+.public-layout-body .wmj-about-hero-copy h2 {
+  max-width: 650px;
+  margin: 12px 0 13px;
+  color: #35271d;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(2rem, 4vw, 3.15rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -.04em;
+}
+.public-layout-body .wmj-brand-hero-copy p,
+.public-layout-body .wmj-about-hero-copy p {
+  max-width: 660px;
+  margin: 0;
+  color: #756658;
+  font-size: .9rem;
+  line-height: 1.85;
+}
+.public-layout-body .wmj-brand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.public-layout-body .wmj-brand-button {
+  display: inline-flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.public-layout-body .wmj-brand-button:hover { transform: translateY(-2px); }
+.public-layout-body .wmj-brand-button-primary {
+  background: #3e3024;
+  border-color: #3e3024;
+  color: #fffaf2;
+  box-shadow: 0 8px 18px rgba(62, 48, 36, .13);
+}
+.public-layout-body .wmj-brand-button-primary:hover { background: #59422f; color: #fff; }
+.public-layout-body .wmj-brand-button-light {
+  background: rgba(255,255,255,.72);
+  border-color: #e3d4bd;
+  color: #604a34;
+}
+.public-layout-body .wmj-brand-button-light:hover { background: #fff; color: #473322; }
+
+/* Promo */
+.public-layout-body .wmj-promo-hero { grid-template-columns: minmax(0, 1.2fr) minmax(210px, .8fr); }
+.public-layout-body .wmj-promo-hero-art {
+  position: relative;
+  display: flex;
+  min-height: 245px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  border: 1px solid rgba(156, 112, 55, .2);
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 35%, #fffdf8 0, #f2dfbd 58%, #e9d2aa 100%);
+  text-align: center;
+  overflow: hidden;
+}
+.public-layout-body .wmj-promo-hero-art:before,
+.public-layout-body .wmj-promo-hero-art:after {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border: 1px dashed rgba(140, 95, 42, .24);
+  border-radius: 50%;
+  content: "";
+}
+.public-layout-body .wmj-promo-hero-art:before { top: -58px; left: -42px; }
+.public-layout-body .wmj-promo-hero-art:after { right: -48px; bottom: -62px; }
+.public-layout-body .wmj-promo-art-label { color: #93642d; font-size: .62rem; font-weight: 900; letter-spacing: .18em; }
+.public-layout-body .wmj-promo-hero-art>strong {
+  display: block;
+  margin: 5px 0 0;
+  color: #3c2c1e;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(4rem, 8vw, 6rem);
+  line-height: .95;
+}
+.public-layout-body .wmj-promo-art-caption { max-width: 175px; margin-top: 8px; color: #725b42; font-size: .76rem; line-height: 1.5; }
+.public-layout-body .wmj-promo-art-stamp {
+  position: absolute;
+  right: 15px;
+  bottom: 14px;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-content: center;
+  border: 1px solid #b9874b;
+  border-radius: 50%;
+  color: #93642d;
+  font-size: .55rem;
+  font-weight: 900;
+  line-height: 1.2;
+  transform: rotate(11deg);
+}
+.public-layout-body .wmj-brand-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 17px;
+}
+.public-layout-body .wmj-brand-section-heading h2 {
+  margin: 7px 0 6px;
+  color: #382b20;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(1.45rem, 3vw, 2.1rem);
+  line-height: 1.12;
+}
+.public-layout-body .wmj-brand-section-heading p { margin: 0; color: #827468; font-size: .82rem; line-height: 1.65; }
+.public-layout-body .wmj-brand-count {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid #eadcc6;
+  border-radius: 999px;
+  background: #fffaf2;
+  color: #876039;
+  font-size: .7rem;
+  font-weight: 800;
+}
+.public-layout-body .wmj-promo-voucher-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.public-layout-body .wmj-promo-voucher-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid #e9dfd1;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 9px 25px rgba(60, 43, 27, .045);
+  overflow: hidden;
+}
+.public-layout-body .wmj-promo-voucher-card:before,
+.public-layout-body .wmj-promo-voucher-card:after {
+  position: absolute;
+  top: 82px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #e9dfd1;
+  border-radius: 50%;
+  background: #f8f4ed;
+  content: "";
+}
+.public-layout-body .wmj-promo-voucher-card:before { left: -10px; }
+.public-layout-body .wmj-promo-voucher-card:after { right: -10px; }
+.public-layout-body .wmj-promo-voucher-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.public-layout-body .wmj-promo-voucher-top>span:first-child { color: #9a6b34; font-size: .6rem; font-weight: 900; letter-spacing: .12em; }
+.public-layout-body .wmj-promo-live-dot { display: inline-flex; align-items: center; gap: 6px; color: #47734d; font-size: .65rem; font-weight: 800; }
+.public-layout-body .wmj-promo-live-dot:before { width: 7px; height: 7px; border-radius: 50%; background: #6caa72; content: ""; }
+.public-layout-body .wmj-promo-voucher-value { margin: 12px 0; color: #392b1f; font-family: var(--font-display, Georgia, serif); font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 700; line-height: 1.15; }
+.public-layout-body .wmj-promo-code-wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px dashed #d9c39f; border-radius: 10px; background: #fffaf1; }
+.public-layout-body .wmj-promo-code-wrap small { color: #907a61; font-size: .55rem; font-weight: 850; letter-spacing: .12em; }
+.public-layout-body .wmj-promo-code-wrap strong { color: #4b3826; font-size: .88rem; letter-spacing: .08em; overflow-wrap: anywhere; }
+.public-layout-body .wmj-promo-voucher-description { min-height: 42px; margin: 12px 0; color: #75685b; font-size: .78rem; line-height: 1.65; }
+.public-layout-body .wmj-promo-conditions { display: grid; gap: 7px; margin: 0; padding: 12px 0; border-top: 1px solid #f0e9df; }
+.public-layout-body .wmj-promo-conditions>div { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; font-size: .68rem; line-height: 1.45; }
+.public-layout-body .wmj-promo-conditions dt { color: #938474; }
+.public-layout-body .wmj-promo-conditions dd { margin: 0; color: #4e4032; font-weight: 750; text-align: right; }
+.public-layout-body .wmj-promo-voucher-foot { margin-top: auto; padding-top: 10px; border-top: 1px dashed #eadfce; color: #967345; font-size: .65rem; font-weight: 700; }
+.public-layout-body .wmj-brand-empty { display: grid; justify-items: center; gap: 9px; padding: 34px 22px; border: 1px dashed #dfd1bf; border-radius: 18px; background: #fffdf9; text-align: center; }
+.public-layout-body .wmj-brand-empty>span { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 15px; background: #f7eddd; color: #9b6e36; }
+.public-layout-body .wmj-brand-empty h3 { margin: 3px 0 0; color: #403124; font-size: 1.05rem; }
+.public-layout-body .wmj-brand-empty p { max-width: 480px; margin: 0 0 8px; color: #827468; font-size: .8rem; line-height: 1.7; }
+.public-layout-body .wmj-promo-how { padding-top: 4px; }
+.public-layout-body .wmj-brand-step-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.public-layout-body .wmj-brand-step-grid article { padding: 18px; border: 1px solid #eee4d7; border-radius: 15px; background: #fff; }
+.public-layout-body .wmj-brand-step-grid article>span { display: inline-grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; background: #f8eedc; color: #93642d; font-size: .67rem; font-weight: 900; }
+.public-layout-body .wmj-brand-step-grid h3 { margin: 12px 0 5px; color: #403124; font-size: .9rem; }
+.public-layout-body .wmj-brand-step-grid p { margin: 0; color: #827468; font-size: .75rem; line-height: 1.65; }
+.public-layout-body .wmj-brand-note { padding: 16px 18px; border-left: 3px solid #bd8d4d; border-radius: 0 12px 12px 0; background: #fbf5ea; }
+.public-layout-body .wmj-brand-note strong { color: #5b432a; font-size: .78rem; }
+.public-layout-body .wmj-brand-note p { margin: 5px 0 0; color: #7d6c59; font-size: .75rem; line-height: 1.7; }
+
+/* Tentang */
+.public-layout-body .wmj-about-hero { grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr); }
+.public-layout-body .wmj-about-hero-photo { position: relative; min-height: 270px; border-radius: 18px; overflow: hidden; background: #e7d8c2; }
+.public-layout-body .wmj-about-hero-photo img { display: block; width: 100%; height: 100%; min-height: 270px; object-fit: cover; }
+.public-layout-body .wmj-about-hero-photo>span { position: absolute; right: 12px; bottom: 12px; left: 12px; padding: 10px 13px; border: 1px solid rgba(255,255,255,.45); border-radius: 11px; background: rgba(47,35,24,.72); color: #fff8ee; font-family: var(--font-display, Georgia, serif); font-size: 1rem; text-align: center; backdrop-filter: blur(7px); }
+.public-layout-body .wmj-about-story { display: grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 1.2fr); align-items: center; gap: clamp(22px, 4vw, 38px); }
+.public-layout-body .wmj-about-story-photo { min-height: 260px; border-radius: 19px; overflow: hidden; background: #eee3d3; }
+.public-layout-body .wmj-about-story-photo img { display: block; width: 100%; height: 100%; min-height: 260px; object-fit: cover; }
+.public-layout-body .wmj-about-story h2,
+.public-layout-body .wmj-about-flow h2,
+.public-layout-body .wmj-about-store h2 { margin: 8px 0 11px; color: #382b20; font-family: var(--font-display, Georgia, serif); font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.13; }
+.public-layout-body .wmj-about-story p,
+.public-layout-body .wmj-about-flow>div>p { margin: 0 0 10px; color: #77695b; font-size: .82rem; line-height: 1.8; }
+.public-layout-body .wmj-about-service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.public-layout-body .wmj-about-service-grid article { padding: 20px; border: 1px solid #e9dfd1; border-radius: 17px; background: #fff; box-shadow: 0 8px 22px rgba(60,43,27,.035); }
+.public-layout-body .wmj-about-service-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; background: #f8eedc; color: #94652c; }
+.public-layout-body .wmj-about-service-grid h3 { margin: 13px 0 6px; color: #423326; font-size: .92rem; }
+.public-layout-body .wmj-about-service-grid p { margin: 0; color: #827468; font-size: .76rem; line-height: 1.7; }
+.public-layout-body .wmj-about-flow { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 28px; padding: clamp(20px, 3vw, 30px); border: 1px solid #e9dfd1; border-radius: 20px; background: #fffaf2; }
+.public-layout-body .wmj-about-flow ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.public-layout-body .wmj-about-flow li { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; border-bottom: 1px solid #eee4d7; }
+.public-layout-body .wmj-about-flow li:last-child { border-bottom: 0; }
+.public-layout-body .wmj-about-flow li>span { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border-radius: 10px; background: #f1e2c9; color: #8c612f; font-size: .65rem; font-weight: 900; }
+.public-layout-body .wmj-about-flow li strong { display: block; color: #493829; font-size: .8rem; }
+.public-layout-body .wmj-about-flow li small { display: block; margin-top: 3px; color: #827468; font-size: .7rem; line-height: 1.5; }
+.public-layout-body .wmj-about-store { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .85fr); gap: 24px; padding: clamp(20px, 3vw, 30px); border: 1px solid #e9dfd1; border-radius: 20px; background: #fff; }
+.public-layout-body .wmj-about-store>div:first-child>p { display: flex; align-items: flex-start; gap: 8px; color: #756658; font-size: .82rem; line-height: 1.7; }
+.public-layout-body .wmj-about-hours { padding: 17px; border-radius: 15px; background: #faf5ec; }
+.public-layout-body .wmj-about-hours h3 { margin: 0 0 10px; color: #493829; font-size: .9rem; }
+.public-layout-body .wmj-about-hours>div { display: grid; gap: 8px; }
+.public-layout-body .wmj-about-hours p { display: flex; justify-content: space-between; gap: 14px; margin: 0; color: #796a59; font-size: .72rem; line-height: 1.5; }
+.public-layout-body .wmj-about-hours p strong { color: #4c3a29; }
+
+@media (max-width: 760px) {
+  .public-layout-body .wmj-brand-hero,
+  .public-layout-body .wmj-about-hero,
+  .public-layout-body .wmj-about-story,
+  .public-layout-body .wmj-about-flow,
+  .public-layout-body .wmj-about-store { grid-template-columns: minmax(0, 1fr); }
+  .public-layout-body .wmj-promo-hero-art { min-height: 190px; }
+  .public-layout-body .wmj-promo-voucher-grid,
+  .public-layout-body .wmj-about-service-grid { grid-template-columns: minmax(0, 1fr); }
+  .public-layout-body .wmj-brand-step-grid { grid-template-columns: minmax(0, 1fr); }
+  .public-layout-body .wmj-brand-section-heading { align-items: flex-start; flex-direction: column; }
+  .public-layout-body .wmj-about-hero-photo,
+  .public-layout-body .wmj-about-hero-photo img { min-height: 210px; }
+  .public-layout-body .wmj-about-story-photo,
+  .public-layout-body .wmj-about-story-photo img { min-height: 210px; }
+}
+@media (max-width: 480px) {
+  .public-layout-body .wmj-brand-hero,
+  .public-layout-body .wmj-about-hero { padding: 20px; border-radius: 18px; }
+  .public-layout-body .wmj-brand-hero-copy h2,
+  .public-layout-body .wmj-about-hero-copy h2 { font-size: 2rem; }
+  .public-layout-body .wmj-brand-actions { align-items: stretch; flex-direction: column; }
+  .public-layout-body .wmj-brand-actions .wmj-brand-button { width: 100%; }
+  .public-layout-body .wmj-promo-voucher-card { padding: 17px; }
+  .public-layout-body .wmj-about-store { padding: 18px; }
+}

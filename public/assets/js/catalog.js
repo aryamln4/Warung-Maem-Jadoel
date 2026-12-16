@@ -176,7 +176,7 @@
 
         const media = document.getElementById('productModalMedia');
         media.innerHTML = activeProduct.photo
-            ? `<img src="${appUrl}/${esc(activeProduct.photo)}" alt="${esc(activeProduct.name)}">`
+            ? `<img src="${esc(activeProduct.photo)}" alt="${esc(activeProduct.name)}" loading="lazy" decoding="async">`
             : `<span>${esc(activeProduct.category)}</span>`;
 
         const options = document.getElementById('productModalOptions');

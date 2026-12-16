@@ -38,6 +38,13 @@ try {
 
     switch ($route) {
 
+        case 'info/reviews':
+            $review = new ReviewController();
+            $review->publicPage();
+            break;
+
+        case 'info/promo':
+        case 'info/about':
         case 'info/faq':
         case 'info/location':
         case 'info/blog':

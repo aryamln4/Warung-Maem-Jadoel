@@ -82,6 +82,47 @@ window.WMJ=(function(){
 })();
 const WMJ=window.WMJ;
 
+/* Public landing menu: works consistently from phone through tablet widths. */
+(function(){
+  const drawerId='publicMobileNav';
+  const closeDrawer=()=>{
+    const drawer=document.getElementById(drawerId);
+    const toggle=document.querySelector('[data-public-menu-toggle]');
+    if(drawer)drawer.classList.remove('open');
+    if(toggle){
+      toggle.setAttribute('aria-expanded','false');
+      toggle.setAttribute('aria-label','Buka menu navigasi');
+    }
+  };
+  document.addEventListener('click',event=>{
+    const toggle=event.target.closest('[data-public-menu-toggle]');
+    const drawer=document.getElementById(drawerId);
+    if(!drawer)return;
+    if(toggle){
+      const open=!drawer.classList.contains('open');
+      drawer.classList.toggle('open',open);
+      toggle.setAttribute('aria-expanded',open?'true':'false');
+      toggle.setAttribute('aria-label',open?'Tutup menu navigasi':'Buka menu navigasi');
+      return;
+    }
+    if(event.target.closest('#'+drawerId+' a')){
+      closeDrawer();
+      return;
+    }
+    if(event.target.closest('#'+drawerId+' [data-modal-open]')){
+      closeDrawer();
+      return;
+    }
+    if(drawer.classList.contains('open')&&!event.target.closest('.public-home-header'))closeDrawer();
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape')closeDrawer();
+  });
+  window.addEventListener('resize',()=>{
+    if(window.innerWidth>1100)closeDrawer();
+  });
+})();
+
 /* Collapse: [data-collapse-target="#id"] */
 document.addEventListener('click',e=>{
   const btn=e.target.closest('[data-collapse-target]');

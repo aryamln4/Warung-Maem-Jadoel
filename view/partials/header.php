@@ -112,6 +112,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
 <?php endif; ?>
 <?php if ($hasPublicFooter): ?>
 <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/landing-reference.css?v=<?= asset_version('assets/css/landing-reference.css') ?>">
+<link rel="stylesheet" href="<?= APP_URL ?>/assets/css/brand-info-pages.css?v=<?= asset_version('assets/css/brand-info-pages.css') ?>">
 <?php endif; ?>
 </head>
 <body class="<?= $isAdminArea ? 'admin-layout-body' : ($isCustomerArea ? 'customer-layout-body' : 'public-layout-body') ?>">
@@ -230,6 +231,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
         <nav class="ec-nav" aria-label="Navigasi pelanggan" data-customer-nav>
             <a class="ec-nav-link <?= $route === 'order/menu' ? 'active' : '' ?>" data-nav-section="products" href="<?= APP_URL ?>/index.php?r=order/menu"><?= icon('menu') ?> Menu</a>
             <a class="ec-nav-link <?= in_array($route, ['order/history', 'order/detail'], true) ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=order/history"><?= icon('receipt') ?> Pesanan</a>
+            <a class="ec-nav-link <?= in_array($route, ['review/mine', 'review/create'], true) ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=review/mine"><?= icon('star') ?> Ulasan</a>
             <a class="ec-nav-link <?= str_starts_with($route, 'chat') ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=chat"><?= icon('chat') ?> Chat<?php if ($chatUnread > 0): ?><span class="ec-nav-dot" aria-label="<?= $chatUnread ?> pesan baru"></span><?php endif; ?></a>
             <a class="ec-nav-link <?= $route === 'customer/address' ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=customer/address"><?= icon('map-pin') ?> Lokasi</a>
         </nav>
@@ -277,14 +279,29 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
                 <a class="ec-btn ec-btn-sm ec-btn-light" href="<?= APP_URL ?>/index.php?r=order/menu">Masuk ke Pesanan</a>
                 <a class="ec-account" href="<?= APP_URL ?>/index.php?r=auth/profile"><span class="ec-avatar"><?= e($customerInitial ?? 'P') ?></span><span class="ec-account-copy"><small>Halo,</small><strong><?= e($customerFirstName ?? 'Pelanggan') ?></strong></span></a>
             <?php else: ?>
-                <button class="ec-btn ec-btn-sm ec-btn-light" type="button" data-modal-open="#loginModal">Masuk</button>
-                <button class="ec-btn ec-btn-sm ec-btn-dark" type="button" data-modal-open="#registerModal">Daftar</button>
+                <button class="ec-btn ec-btn-sm ec-btn-light" type="button" data-modal-open="#loginModal" data-public-auth-action>Masuk</button>
+                <button class="ec-btn ec-btn-sm ec-btn-dark" type="button" data-modal-open="#registerModal" data-public-auth-action>Daftar</button>
             <?php endif;
 ?>
-            <button class="ec-icon-btn ec-menu-toggle" type="button" onclick="document.getElementById('publicMobileNav').classList.toggle('open')" aria-label="Buka menu homepage"><?= icon('menu') ?></button>
+            <button class="ec-icon-btn ec-menu-toggle" type="button" data-public-menu-toggle aria-controls="publicMobileNav" aria-expanded="false" aria-label="Buka menu navigasi"><?= icon('menu') ?></button>
         </div>
     </div>
-    <div class="customer-mobile-nav ec-mobile-drawer" id="publicMobileNav">
+    <nav class="customer-mobile-nav ec-mobile-drawer" id="publicMobileNav" aria-label="Navigasi utama versi mobile">
+        <div class="public-mobile-account-actions" aria-label="Aksi akun">
+            <span class="public-mobile-account-label"><?php if (!empty($_SESSION['admin_id'])): ?>AKUN ADMINISTRATOR<?php elseif (!empty($_SESSION['customer_id'])): ?>AKUN PELANGGAN<?php else: ?>AKSES AKUN<?php endif; ?></span>
+            <div class="public-mobile-account-buttons">
+                <?php if (!empty($_SESSION['admin_id'])): ?>
+                    <a class="ec-btn ec-btn-sm ec-btn-light" href="<?= APP_URL ?>/index.php?r=admin/dashboard">Dashboard</a>
+                    <a class="ec-btn ec-btn-sm ec-btn-dark" href="<?= APP_URL ?>/index.php?r=auth/admin-logout">Keluar</a>
+                <?php elseif (!empty($_SESSION['customer_id'])): ?>
+                    <a class="ec-btn ec-btn-sm ec-btn-light" href="<?= APP_URL ?>/index.php?r=order/menu">Masuk ke Pesanan</a>
+                    <a class="ec-btn ec-btn-sm ec-btn-dark" href="<?= APP_URL ?>/index.php?r=auth/profile">Profil</a>
+                <?php else: ?>
+                    <button class="ec-btn ec-btn-sm ec-btn-light" type="button" data-modal-open="#loginModal">Masuk</button>
+                    <button class="ec-btn ec-btn-sm ec-btn-dark" type="button" data-modal-open="#registerModal">Daftar</button>
+                <?php endif; ?>
+            </div>
+        </div>
         <a href="<?= APP_URL ?>/#beranda">Beranda</a>
         <a href="<?= APP_URL ?>/#voucher">Voucher</a>
         <a href="<?= APP_URL ?>/#menu">Menu</a>
@@ -292,9 +309,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
         <a href="<?= APP_URL ?>/#faq">FAQ</a>
         <a href="<?= APP_URL ?>/#ulasan-pelanggan">Ulasan</a>
         <a href="<?= APP_URL ?>/#lokasi">Lokasi</a>
-        <?php if (!empty($_SESSION['admin_id'])): ?><a href="<?= APP_URL ?>/index.php?r=admin/dashboard">Dashboard</a><a href="<?= APP_URL ?>/index.php?r=auth/admin-logout">Keluar</a><?php elseif (!empty($_SESSION['customer_id'])): ?><a href="<?= APP_URL ?>/index.php?r=order/menu">Masuk ke Pesanan</a><a href="<?= APP_URL ?>/index.php?r=auth/profile">Profil</a><?php else: ?><button type="button" data-modal-open="#loginModal">Masuk</button><button type="button" data-modal-open="#registerModal">Daftar</button><?php endif;
-?>
-    </div>
+    </nav>
 </header>
 
 <?php if (empty($_SESSION['admin_id']) && empty($_SESSION['customer_id'])): ?>
