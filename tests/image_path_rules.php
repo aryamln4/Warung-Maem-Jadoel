@@ -24,3 +24,5 @@ image_check(StoreLocationRules::photo(['foto_toko'=>'assets/images/store/'.$stor
 image_check(StoreLocationRules::photo(['foto_toko'=>'assets/images/store/store-old.jpeg']) === 'assets/images/store/store-old.jpeg', 'legacy JPEG store extension accepted');
 image_check(StoreLocationRules::imageUrl('../secret.jpg') === '', 'path traversal rejected');
 image_check(StoreLocationRules::imageUrl('https://evil.example/assets/uploads/menu/'.$menuFile) === '', 'external image host rejected');
+
+image_check(StoreLocationRules::imageUrl('assets/uploads/menu/menu-file-tidak-ada.jpg') === '', 'missing product photo does not generate a broken image URL');

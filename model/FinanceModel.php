@@ -32,7 +32,7 @@ class FinanceModel extends BaseModel {
     }
 
     public function transactionSales(string $from, string $to): array {
-        $s = $this->db->prepare("SELECT t.nomor_pesanan,t.tanggal,COALESCE(NULLIF(TRIM(p.nama),''),NULLIF(TRIM(p.username),''),'Pelanggan') pelanggan,t.jenis_pesanan,t.metode_bayar,t.status_pembayaran,t.status_pesanan,t.ongkir,t.total_bayar FROM jurnal_penjualan j JOIN transaksi_penjualan t ON t.id=j.transaksi_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE j.tanggal BETWEEN ? AND ? ORDER BY j.tanggal DESC,t.id DESC");
+        $s = $this->db->prepare("SELECT t.nomor_pesanan,j.tanggal AS tanggal,COALESCE(NULLIF(TRIM(p.nama),''),NULLIF(TRIM(p.username),''),'Pelanggan') pelanggan,t.jenis_pesanan,t.metode_bayar,t.status_pembayaran,t.status_pesanan,t.ongkir,t.total_bayar FROM jurnal_penjualan j JOIN transaksi_penjualan t ON t.id=j.transaksi_id LEFT JOIN pelanggan p ON p.id=t.pelanggan_id WHERE j.tanggal BETWEEN ? AND ? ORDER BY j.tanggal DESC,t.id DESC");
         $s->execute([$from, $to]);
         return $s->fetchAll();
     }
@@ -160,7 +160,7 @@ class FinanceModel extends BaseModel {
     }
 
     public function topProducts(string $from, string $to): array {
-        $s = $this->db->prepare("SELECT m.nama_produk,SUM(d.qty) qty,SUM(d.subtotal) omzet FROM detail_transaksi d JOIN transaksi_penjualan t ON t.id=d.transaksi_id JOIN menu m ON m.id=d.menu_id WHERE t.status_pembayaran='TERVERIFIKASI' AND t.status_pesanan='SELESAI' AND DATE(t.tanggal) BETWEEN ? AND ? GROUP BY d.menu_id ORDER BY qty DESC LIMIT 10");
+        $s = $this->db->prepare("SELECT m.nama_produk,SUM(d.qty) qty,SUM(d.subtotal) omzet FROM detail_transaksi d JOIN transaksi_penjualan t ON t.id=d.transaksi_id JOIN jurnal_penjualan j ON j.transaksi_id=t.id JOIN menu m ON m.id=d.menu_id WHERE t.status_pembayaran='TERVERIFIKASI' AND t.status_pesanan='SELESAI' AND j.tanggal BETWEEN ? AND ? GROUP BY d.menu_id ORDER BY qty DESC LIMIT 10");
         $s->execute([$from, $to]);
         return $s->fetchAll();
     }

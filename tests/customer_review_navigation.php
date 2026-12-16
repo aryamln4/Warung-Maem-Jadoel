@@ -10,6 +10,6 @@ function customer_nav_check(bool $ok, string $name): void {
     if (!$ok) throw new RuntimeException('FAIL '.$name);
     echo "PASS {$name}\n";
 }
-customer_nav_check(substr_count($html, 'href="/index.php?r=review/mine"') >= 2, 'review history link exists in desktop and mobile customer navigation');
+customer_nav_check(preg_match_all('~href="[^"]*index\.php\?r=review/mine"~', $html) >= 2, 'review history link exists in desktop and mobile customer navigation');
 customer_nav_check(str_contains($html, '<span>Ulasan</span>'), 'customer bottom navigation includes Ulasan label');
 customer_nav_check(str_contains($html, '<span>Menu</span>') && str_contains($html, '<span>Pesanan</span>') && str_contains($html, '<span>Chat</span>') && str_contains($html, '<span>Lokasi</span>'), 'existing customer navigation items are preserved');

@@ -119,6 +119,14 @@ final class StoreLocationRules {
     public static function imageUrl($value): string {
         $path=self::normalizedImagePath($value);
         if ($path==='') return '';
+
+        // Jangan kirim URL gambar yang file fisiknya sudah hilang dari hosting.
+        // Dengan begitu katalog dapat menampilkan placeholder kategori, bukan ikon gambar rusak.
+        if (defined('BASE_PATH')) {
+            $absolutePath = BASE_PATH.'/public/'.$path;
+            if (!is_file($absolutePath) || !is_readable($absolutePath)) return '';
+        }
+
         $segments=explode('/',$path);
         $encoded=implode('/',array_map('rawurlencode',$segments));
         return (defined('APP_URL')?rtrim(APP_URL,'/'):'').'/'.$encoded;

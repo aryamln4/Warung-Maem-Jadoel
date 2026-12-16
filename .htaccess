@@ -7,6 +7,8 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Lindungi metadata repository yang ikut terbawa pada arsip project.
+    RewriteRule ^\.git(?:/|$) - [F,L,NC]
     # Preserve the app's public asset URLs while files live under public/assets.
     RewriteRule ^assets/(.*)$ public/assets/$1 [L]
     # Internal source/config folders must not be served directly.

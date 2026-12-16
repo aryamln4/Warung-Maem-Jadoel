@@ -391,7 +391,10 @@ class OrderModel extends BaseModel {
                 if ($shippingStatus !== null) (new ShippingModel())->setStatus($tx, $shippingStatus);
             }
             if ($status === 'SELESAI') {
-                $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,DATE(tanggal),total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE transaksi_id=VALUES(transaksi_id)')->execute([$tx]);
+                // Gunakan tanggal saat pembayaran diterima (zona waktu aplikasi, Asia/Jakarta),
+                // bukan tanggal ketika pelanggan pertama kali membuat pesanan.
+                $paymentDate = date('Y-m-d');
+                $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,?,total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE jumlah=VALUES(jumlah)')->execute([$paymentDate, $tx]);
                 // Poin baru diberikan setelah transaksi benar-benar selesai, bukan saat baru dibayar.
                 $this->applyRewardOnce($row);
             }
@@ -469,7 +472,10 @@ class OrderModel extends BaseModel {
             (new RecipeModel())->consumeForOrder($tx);
             $this->db->prepare("UPDATE reservasi_stok SET status='TERPAKAI' WHERE transaksi_id=? AND status='AKTIF'")->execute([$tx]);
             // Catat penerimaan pembayaran sekali agar refund dapat mengimbangi pendapatan.
-            $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,DATE(tanggal),total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE transaksi_id=VALUES(transaksi_id)')->execute([$tx]);
+            // Catat pemasukan pada tanggal pembayaran benar-benar diverifikasi,
+            // mengikuti zona waktu aplikasi (APP_TIMEZONE), bukan tanggal order dibuat.
+            $paymentDate = date('Y-m-d');
+            $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,?,total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE jumlah=VALUES(jumlah)')->execute([$paymentDate, $tx]);
             $this->db->commit();
             $this->notifyStatusChange($row, 'DITERIMA');
         } catch (Throwable $e) {
