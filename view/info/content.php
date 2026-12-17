@@ -4,6 +4,17 @@ declare(strict_types=1);
 $key = substr((string)($_GET['r'] ?? 'info/faq'), 5);
 try { $storeSettings = (new ShippingModel())->settings(); }
 catch (Throwable $e) { $storeSettings = []; error_log('[InfoPage] Pengaturan toko tidak tersedia: '.$e->getMessage()); }
+$promoVouchers = [];
+if ($key === 'promo') {
+    try { $promoVouchers = (new VoucherModel())->activeList(12); }
+    catch (Throwable $e) { error_log('[InfoPage] Daftar promo tidak tersedia: '.$e->getMessage()); }
+}
+$voucherValue = static function (array $voucher): string {
+    $value = (float)($voucher['nilai'] ?? 0);
+    if (($voucher['tipe'] ?? '') === 'PERSEN') return 'Diskon ' . rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',') . '%';
+    if (($voucher['tipe'] ?? '') === 'ONGKIR') return $value > 0 ? 'Potongan ongkir hingga ' . rupiah($value) : 'Gratis ongkir';
+    return 'Potongan ' . rupiah($value);
+};
 
 $faqGroups = [
     'Tentang Warung Maem Jadoel' => [
@@ -71,6 +82,8 @@ $pages = [
 ];
 
 $title = match ($key) {
+    'promo' => 'Promo & Voucher',
+    'about' => 'Tentang Warung Maem Jadoel',
     'faq' => 'Pertanyaan yang Sering Diajukan',
     'blog' => 'Blog & Berita',
     'article' => 'Artikel',
@@ -98,7 +111,11 @@ require BASE_PATH.'/view/partials/header.php';
     <header class="info-page-heading">
       <span class="customer-eyebrow">INFORMASI RESMI WARUNG</span>
       <h1><?=e($title)?></h1>
-      <?php if ($key === 'faq'): ?>
+      <?php if ($key === 'promo'): ?>
+        <p class="customer-lead">Temukan voucher yang sedang berlaku, pahami ketentuannya, lalu gunakan kode promo saat checkout untuk mendapatkan potongan sesuai syarat.</p>
+      <?php elseif ($key === 'about'): ?>
+        <p class="customer-lead">Kenali Warung Maem Jadoel, pilihan layanan, dan cara menikmati menu dengan proses pemesanan yang lebih praktis.</p>
+      <?php elseif ($key === 'faq'): ?>
         <p class="customer-lead">Panduan singkat untuk mengenal Warung Maem Jadoel, melihat menu, membuat pesanan, membayar, dan memantau pesananmu.</p>
       <?php elseif ($key === 'blog'): ?>
         <p class="customer-lead">Cerita, informasi menu, pengumuman, dan kabar terbaru dari Warung Maem Jadoel.</p>
@@ -111,7 +128,115 @@ require BASE_PATH.'/view/partials/header.php';
       <?php endif; ?>
     </header>
 
-    <?php if ($key === 'faq'): ?>
+    <?php if ($key === 'promo'): ?>
+      <section class="wmj-brand-page wmj-promo-page">
+        <div class="wmj-brand-hero wmj-promo-hero">
+          <div class="wmj-brand-hero-copy">
+            <span class="wmj-brand-kicker">PROMO UNTUK PELANGGAN</span>
+            <h2>Belanja menu favorit, nikmati penawaran yang tersedia.</h2>
+            <p>Gunakan voucher aktif dari Warung Maem Jadoel saat checkout. Setiap voucher memiliki ketentuan nilai potongan, minimal belanja, masa berlaku, dan kuota yang perlu diperhatikan.</p>
+            <div class="wmj-brand-actions">
+              <a class="wmj-brand-button wmj-brand-button-primary" href="<?=APP_URL?>/index.php?r=public/menu">Lihat semua menu <?=icon('arrow-right')?></a>
+              <a class="wmj-brand-button wmj-brand-button-light" href="<?=APP_URL?>/index.php?r=info/faq">Baca panduan pemesanan</a>
+            </div>
+          </div>
+          <div class="wmj-promo-hero-art" aria-label="Informasi jumlah voucher aktif">
+            <span class="wmj-promo-art-label">VOUCHER AKTIF</span>
+            <strong><?=count($promoVouchers)?></strong>
+            <span class="wmj-promo-art-caption">penawaran yang dapat diperiksa saat ini</span>
+            <div class="wmj-promo-art-stamp">HEMAT<br>LEBIH<br>PRAKTIS</div>
+          </div>
+        </div>
+
+        <div class="wmj-brand-section-heading">
+          <div><span class="wmj-brand-kicker">DAFTAR PENAWARAN</span><h2>Voucher yang sedang berlaku</h2><p>Daftar ini mengikuti voucher yang diaktifkan admin dan masih berada dalam masa berlakunya.</p></div>
+          <span class="wmj-brand-count"><?=count($promoVouchers)?> voucher</span>
+        </div>
+
+        <?php if ($promoVouchers): ?>
+          <div class="wmj-promo-voucher-grid">
+            <?php foreach ($promoVouchers as $voucher):
+              $type = (string)($voucher['tipe'] ?? 'NOMINAL');
+              $typeLabel = $type === 'PERSEN' ? 'DISKON PERSEN' : ($type === 'ONGKIR' ? 'PROMO ONGKIR' : 'POTONGAN NOMINAL');
+            ?>
+              <article class="wmj-promo-voucher-card">
+                <div class="wmj-promo-voucher-top"><span><?=e($typeLabel)?></span><span class="wmj-promo-live-dot">Aktif</span></div>
+                <div class="wmj-promo-voucher-value"><?=e($voucherValue($voucher))?></div>
+                <div class="wmj-promo-code-wrap"><small>KODE VOUCHER</small><strong><?=e($voucher['kode'])?></strong></div>
+                <p class="wmj-promo-voucher-description"><?=e(trim((string)($voucher['deskripsi'] ?? '')) ?: 'Gunakan kode ini pada halaman checkout sesuai ketentuan voucher.')?></p>
+                <dl class="wmj-promo-conditions">
+                  <?php if ((float)($voucher['min_belanja'] ?? 0) > 0): ?><div><dt>Minimal belanja</dt><dd><?=e(rupiah($voucher['min_belanja']))?></dd></div><?php endif; ?>
+                  <?php if ($type === 'PERSEN' && (float)($voucher['maks_potongan'] ?? 0) > 0): ?><div><dt>Maksimal potongan</dt><dd><?=e(rupiah($voucher['maks_potongan']))?></dd></div><?php endif; ?>
+                  <div><dt>Masa berlaku</dt><dd><?php if (!empty($voucher['tanggal_mulai']) || !empty($voucher['tanggal_selesai'])): ?><?=!empty($voucher['tanggal_mulai']) ? e(date('d/m/Y', strtotime($voucher['tanggal_mulai']))) : 'Mulai tersedia'?> – <?=!empty($voucher['tanggal_selesai']) ? e(date('d/m/Y', strtotime($voucher['tanggal_selesai']))) : 'Sampai dicabut'?><?php else: ?>Selama voucher aktif<?php endif; ?></dd></div>
+                  <div><dt>Kuota</dt><dd><?=((int)($voucher['kuota_total'] ?? 0) > 0) ? 'Terbatas' : 'Tidak dibatasi'?></dd></div>
+                </dl>
+                <div class="wmj-promo-voucher-foot">Masukkan kode pada bagian voucher di checkout.</div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        <?php else: ?>
+          <div class="wmj-brand-empty"><span><?=icon('ticket')?></span><h3>Belum ada voucher aktif</h3><p>Saat ini belum ada voucher yang dapat digunakan. Silakan kunjungi kembali halaman ini untuk melihat penawaran berikutnya.</p><a class="wmj-brand-button wmj-brand-button-primary" href="<?=APP_URL?>/index.php?r=public/menu">Jelajahi katalog menu</a></div>
+        <?php endif; ?>
+
+        <section class="wmj-promo-how">
+          <div class="wmj-brand-section-heading"><div><span class="wmj-brand-kicker">CARA MENGGUNAKAN</span><h2>Pakai voucher saat checkout</h2><p>Ikuti langkah berikut agar potongan dapat dihitung dengan benar.</p></div></div>
+          <div class="wmj-brand-step-grid">
+            <article><span>01</span><h3>Pilih menu</h3><p>Buka katalog, pilih produk yang diinginkan, lalu masukkan ke keranjang.</p></article>
+            <article><span>02</span><h3>Masukkan kode</h3><p>Pada halaman checkout, masukkan kode voucher yang masih aktif.</p></article>
+            <article><span>03</span><h3>Periksa potongan</h3><p>Pastikan syarat terpenuhi dan periksa kembali total pembayaran sebelum membuat pesanan.</p></article>
+          </div>
+        </section>
+        <div class="wmj-brand-note"><strong>Perhatikan ketentuan voucher.</strong><p>Voucher mengikuti masa berlaku, minimal belanja, dan kuota yang ditetapkan. Setiap kode hanya dapat digunakan satu kali oleh setiap pelanggan. Voucher ongkir berlaku untuk pesanan Delivery. Potongan persen mengikuti batas maksimal jika batas tersebut ditentukan.</p></div>
+      </section>
+
+    <?php elseif ($key === 'about'): ?>
+      <section class="wmj-brand-page wmj-about-page">
+        <div class="wmj-about-hero">
+          <div class="wmj-about-hero-copy">
+            <span class="wmj-brand-kicker">CERITA KAMI</span>
+            <h2>Menghadirkan rasa rumahan di era yang lebih modern.</h2>
+            <p>Warung Maem Jadoel menghadirkan aneka jajanan dan makanan dengan nuansa rasa yang akrab di lidah. Pilihan seperti mie, pangsit, seblak, dan menu lainnya dapat dilihat melalui katalog website, lengkap dengan deskripsi, harga, dan ketersediaan produk yang tercatat di toko.</p>
+            <div class="wmj-brand-actions">
+              <a class="wmj-brand-button wmj-brand-button-primary" href="<?=APP_URL?>/index.php?r=public/menu">Jelajahi semua menu <?=icon('arrow-right')?></a>
+              <a class="wmj-brand-button wmj-brand-button-light" href="<?=APP_URL?>/index.php?r=info/promo">Lihat promo aktif</a>
+            </div>
+          </div>
+          <div class="wmj-about-hero-photo"><img src="<?=APP_URL?>/assets/images/banner.jpeg" alt="Warung Maem Jadoel" loading="lazy"><span>Rasa jadoel yang bikin kangen.</span></div>
+        </div>
+
+        <section class="wmj-about-story">
+          <div class="wmj-about-story-photo">
+            <?php if ($storePhotoUrl): ?><img src="<?=e($storePhotoUrl)?>" alt="Foto <?=e($storeName)?>" loading="lazy"><?php else: ?><img src="<?=APP_URL?>/assets/images/banner.jpeg" alt="Warung Maem Jadoel" loading="lazy"><?php endif; ?>
+          </div>
+          <div><span class="wmj-brand-kicker">TENTANG WARUNG</span><h2>Rasa yang akrab, proses pemesanan yang lebih praktis.</h2>
+            <p>Website ini dibuat agar pelanggan bisa memilih menu, mengatur pesanan di keranjang, lalu checkout tanpa harus memesan secara manual di warung. Informasi produk dan stok ditampilkan berdasarkan data yang dikelola pada sistem.</p>
+            <p>Pelanggan dapat memilih Dine-in, Takeaway, atau Delivery sesuai layanan yang tersedia. Status pesanan dan komunikasi dengan admin dapat dipantau melalui akun pelanggan.</p>
+          </div>
+        </section>
+
+        <section class="wmj-about-services">
+          <div class="wmj-brand-section-heading"><div><span class="wmj-brand-kicker">PILIHAN LAYANAN</span><h2>Sesuaikan cara menikmati pesanan</h2><p>Pilih jenis layanan yang sesuai ketika melanjutkan ke checkout.</p></div></div>
+          <div class="wmj-about-service-grid">
+            <article><span class="wmj-about-service-icon"><?=icon('utensils')?></span><h3>Dine-in</h3><p>Nikmati pesanan di warung. Pelanggan memilih meja yang tersedia saat checkout.</p></article>
+            <article><span class="wmj-about-service-icon"><?=icon('shopping-bag')?></span><h3>Takeaway</h3><p>Pesan melalui website, kemudian ambil pesanan sendiri di warung.</p></article>
+            <article><span class="wmj-about-service-icon"><?=icon('truck')?></span><h3>Delivery</h3><p>Pesanan dikirim ke alamat tujuan. Biaya pengiriman diperiksa dan dikonfirmasi admin sebelum pembayaran diselesaikan.</p></article>
+          </div>
+        </section>
+
+        <section class="wmj-about-flow">
+          <div><span class="wmj-brand-kicker">PEMESANAN ONLINE</span><h2>Lebih mudah dari memilih menu sampai memantau pesanan.</h2><p>Seluruh alur pemesanan dapat dilakukan melalui website, sedangkan informasi perkembangan transaksi dapat dilihat melalui akun pelanggan.</p></div>
+          <ol><li><span>01</span><div><strong>Pilih produk</strong><small>Telusuri katalog dan periksa detail menu.</small></div></li><li><span>02</span><div><strong>Atur keranjang</strong><small>Tentukan jumlah dan pilihan tambahan jika tersedia.</small></div></li><li><span>03</span><div><strong>Checkout</strong><small>Pilih layanan dan lengkapi informasi pesanan.</small></div></li><li><span>04</span><div><strong>Pantau pesanan</strong><small>Lihat status transaksi dan hubungi admin melalui fitur Chat.</small></div></li></ol>
+        </section>
+
+        <section class="wmj-about-store">
+          <div><span class="wmj-brand-kicker">INFORMASI TOKO</span><h2><?=e($storeName)?></h2><p><?=icon('map-pin')?> <?=e($storeAddress)?></p>
+            <?php if ($storeMapUrl): ?><a class="wmj-brand-button wmj-brand-button-primary" href="<?=e($storeMapUrl)?>" target="_blank" rel="noopener noreferrer">Buka lokasi di Google Maps <?=icon('arrow-up-right')?></a><?php endif; ?>
+          </div>
+          <div class="wmj-about-hours"><h3>Jam operasional</h3><?php if ($weeklyHours): ?><div><?php foreach ($weeklyHours as $group): ?><p><strong><?=e($group['days'])?></strong><span><?=e($group['hours'])?></span></p><?php endforeach; ?></div><?php else: ?><p><?=e(trim((string)($storeSettings['jam_buka'] ?? '')) ?: 'Jadwal operasional belum diatur oleh admin.')?></p><?php endif; ?></div>
+        </section>
+      </section>
+
+    <?php elseif ($key === 'faq'): ?>
       <section class="info-content-card info-faq-card">
         <?php foreach ($faqGroups as $group => $questions): ?>
           <div class="info-faq-group">
@@ -167,7 +292,7 @@ require BASE_PATH.'/view/partials/header.php';
           <div class="phase2-grid info-blog-grid">
             <?php foreach ($articles as $item): $plain = trim(strip_tags((string)$item['isi'])); preg_match('/^.{0,180}/us', $plain, $excerptMatch); $excerpt = $excerptMatch[0] ?? ''; ?>
               <article class="phase2-card info-blog-card">
-                <?php if (!empty($item['gambar'])): ?><img class="phase2-photo" loading="lazy" src="<?=APP_URL.'/'.e($item['gambar'])?>" alt="<?=e($item['judul'])?>"><?php else: ?><div class="info-blog-placeholder"><?=icon('newspaper')?></div><?php endif; ?>
+                <?php if ($blogImageUrl = StoreLocationRules::imageUrl($item['gambar'] ?? '')): ?><img class="phase2-photo" loading="lazy" src="<?=e($blogImageUrl)?>" alt="<?=e($item['judul'])?>"><?php else: ?><div class="info-blog-placeholder"><?=icon('newspaper')?></div><?php endif; ?>
                 <small class="info-blog-date"><?=e(date('d M Y', strtotime($item['tanggal_publikasi'])))?></small>
                 <h2><?=e($item['judul'])?></h2>
                 <p><?=e($excerpt . (strlen($plain) > strlen($excerpt) ? '…' : ''))?></p>
@@ -181,7 +306,7 @@ require BASE_PATH.'/view/partials/header.php';
     <?php elseif ($key === 'article' && $article): ?>
       <article class="info-content-card blog-article-detail info-article-card">
         <p class="info-blog-date"><?=e(date('d M Y', strtotime($article['tanggal_publikasi'])))?></p>
-        <?php if (!empty($article['gambar'])): ?><img class="info-article-photo" src="<?=APP_URL.'/'.e($article['gambar'])?>" alt="<?=e($article['judul'])?>" loading="lazy"><?php endif; ?>
+        <?php if ($articleImageUrl = StoreLocationRules::imageUrl($article['gambar'] ?? '')): ?><img class="info-article-photo" src="<?=e($articleImageUrl)?>" alt="<?=e($article['judul'])?>" loading="lazy"><?php endif; ?>
         <div class="blog-article-body"><?=nl2br(e($article['isi']))?></div>
         <a class="info-back-link" href="<?=APP_URL?>/index.php?r=info/blog"><?=icon('arrow-left')?> Kembali ke Blog &amp; Berita</a>
       </article>

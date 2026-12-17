@@ -39,6 +39,8 @@ require BASE_PATH.'/view/partials/header.php';
                 <?php if($i['level_pedas'] !== null): ?> · Level <?=(int)$i['level_pedas']?><?php endif;
 ?>
               </small>
+              <small>Stok siap dipesan: <?=(int)$i['stok']?> porsi</small>
+              <?php if((int)$i['qty']>(int)$i['stok']): ?><small style="color:var(--c-danger)">Kurangi jumlah karena stok berubah.</small><?php endif; ?>
               <?php if($inactive): ?><small style="color:var(--c-danger);font-weight:700">Produk sedang tidak tersedia. Hapus untuk melanjutkan.</small><?php endif;
 ?>
               <div style="display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap">

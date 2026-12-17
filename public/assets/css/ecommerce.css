@@ -2126,3 +2126,117 @@
     color: var(--c-danger);
   }
 }
+
+
+/* -------------------------------------------------------------------------
+   PUBLIC LANDING NAVIGATION — tablet and mobile drawer
+   The drawer must be available at every width where the desktop links no
+   longer fit. It is intentionally separate from the customer bottom nav.
+   ------------------------------------------------------------------------- */
+.public-home-header {
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  overflow: visible;
+}
+.public-home-header .ec-mobile-drawer {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .public-home-header .ec-header-inner {
+    display: flex !important;
+    justify-content: space-between;
+    width: calc(100% - 32px);
+    min-height: 70px;
+    gap: 12px;
+  }
+  .public-home-header .public-home-nav {
+    display: none !important;
+  }
+  .public-home-header .ec-header-actions {
+    margin-left: auto;
+    gap: 8px;
+  }
+  .public-home-header .ec-header-actions [data-public-auth-action] {
+    display: none !important;
+  }
+  .public-home-header .ec-header-actions .ec-menu-toggle {
+    display: grid !important;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    align-items: center;
+    justify-content: center;
+  }
+  .public-home-header .ec-mobile-drawer {
+    position: absolute;
+    top: 100%;
+    left: 16px;
+    right: 16px;
+    z-index: 125;
+    display: none;
+    max-height: min(72vh, calc(100dvh - 88px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 9px 15px;
+    border: 1px solid var(--c-line);
+    border-radius: 16px;
+    background: #fffdf9;
+    box-shadow: 0 18px 42px rgba(45, 31, 19, .18);
+  }
+  .public-home-header .ec-mobile-drawer.open {
+    display: grid !important;
+    gap: 0;
+  }
+  .public-home-header .ec-mobile-drawer a {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 11px 5px;
+    border: 0;
+    border-bottom: 1px solid #eee6dc;
+    color: #4a3829;
+    background: transparent;
+    font-size: .86rem;
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .public-home-header .ec-mobile-drawer a:last-child {
+    border-bottom: 0;
+  }
+  .public-home-header .ec-mobile-drawer a:hover,
+  .public-home-header .ec-mobile-drawer a:focus-visible {
+    color: #8a571b;
+    background: #faf3e9;
+    outline: none;
+  }
+}
+@media (max-width: 520px) {
+  .public-home-header .ec-header-inner {
+    width: calc(100% - 24px);
+    min-height: 64px;
+  }
+  .public-home-header .ec-brand-logo {
+    width: 40px;
+    height: 40px;
+  }
+  .public-home-header .ec-mobile-drawer {
+    left: 12px;
+    right: 12px;
+  }
+}
+@media (min-width: 1101px) {
+  .public-home-header .ec-menu-toggle,
+  .public-home-header .ec-mobile-drawer {
+    display: none !important;
+  }
+}
+
+/* Customer navigation remains available on tablets as well as phones.
+   The header links are collapsed below 980px, so the five-item bottom bar
+   must take over at the same breakpoint (not only on narrow phones). */
+@media (max-width: 980px) {
+  .customer-layout-body .ec-bottom-nav {
+    display: flex !important;
+  }
+}

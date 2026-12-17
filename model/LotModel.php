@@ -11,6 +11,12 @@ class LotModel extends BaseModel {
         $total=0.0;foreach($q->fetchAll() as $row) $total+=(float)$row['sisa'];
         if(abs($total-$master)>0.0005) throw new RuntimeException('Saldo bahan dan lot berbeda. Periksa migrasi dan rekonsiliasi stok sebelum melanjutkan.');
     }
+    /** Pemanggil checkout sudah mengunci master dan seluruh lot melalui assertBalance. */
+    public function usableBalance(int $id): float {
+        $q=$this->db->prepare('SELECT COALESCE(SUM(sisa),0) FROM lot_bahan WHERE bahan_baku_id=? AND (kedaluwarsa IS NULL OR kedaluwarsa>=?)');
+        $q->execute([$id,date('Y-m-d')]);
+        return (float)$q->fetchColumn();
+    }
     // Panggil dengan transaksi aktif dan master bahan terkunci; FEFO, tanggal NULL terakhir.
     public function consume(int $id,float $qty,bool $usableOnly,bool $expiredOnly=false): void {
         $this->consumeDetailed($id,$qty,$usableOnly,$expiredOnly);
@@ -20,10 +26,10 @@ class LotModel extends BaseModel {
     public function consumeDetailed(int $id,float $qty,bool $usableOnly,bool $expiredOnly=false): array {
         if (!$this->db->inTransaction()) throw new RuntimeException('Lot memerlukan transaksi aktif.');
         $sql='SELECT id,sisa FROM lot_bahan WHERE bahan_baku_id=? AND sisa>0';
-        if ($expiredOnly) $sql.=' AND kedaluwarsa<CURDATE()';
-        elseif ($usableOnly) $sql.=' AND (kedaluwarsa IS NULL OR kedaluwarsa>=CURDATE())';
+        if ($expiredOnly) $sql.=' AND kedaluwarsa<?';
+        elseif ($usableOnly) $sql.=' AND (kedaluwarsa IS NULL OR kedaluwarsa>=?)';
         $sql.=' ORDER BY kedaluwarsa IS NULL,kedaluwarsa,id FOR UPDATE';
-        $q=$this->db->prepare($sql); $q->execute([$id]);
+        $q=$this->db->prepare($sql); $q->execute(($expiredOnly||$usableOnly)?[$id,date('Y-m-d')]:[$id]);
         $left=round($qty,3);
         $allocations=[];
         $update=$this->db->prepare('UPDATE lot_bahan SET sisa=sisa-? WHERE id=? AND sisa>=?');

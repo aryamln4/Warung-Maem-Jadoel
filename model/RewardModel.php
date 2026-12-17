@@ -4,8 +4,11 @@ declare(strict_types=1);
 class RewardModel extends BaseModel {
     /* Konfigurasi program poin yang dikelola admin. */
     public function settings(): ?array {
-        $q = $this->db->query("SELECT s.*,m.nama_produk AS nama_hadiah,m.foto AS foto_hadiah,COALESCE(st.jumlah_stok,0) AS stok_hadiah FROM reward_settings s LEFT JOIN menu m ON m.id=s.menu_hadiah_id LEFT JOIN stok_produk st ON st.menu_id=m.id WHERE s.id=1 LIMIT 1");
-        return $q->fetch() ?: null;
+        $q = $this->db->query("SELECT s.*,m.nama_produk AS nama_hadiah,m.foto AS foto_hadiah,m.status_aktif AS hadiah_aktif,0 AS stok_hadiah FROM reward_settings s LEFT JOIN menu m ON m.id=s.menu_hadiah_id LEFT JOIN stok_produk st ON st.menu_id=m.id WHERE s.id=1 LIMIT 1");
+        $row=$q->fetch();
+        if (!$row) return null;
+        $row['stok_hadiah']=(int)$row['hadiah_aktif']===1?((new RecipeModel())->portionLimits()[(int)$row['menu_hadiah_id']]??0):0;
+        return $row;
     }
 
     public function saveSettings(int $pointsRequired, int $menuId, bool $active): void {
@@ -20,7 +23,11 @@ class RewardModel extends BaseModel {
     public function availableTickets(int $customerId): array {
         $q = $this->db->prepare("SELECT t.id,t.menu_hadiah_id,m.nama_produk,m.foto,m.status_aktif,COALESCE(s.jumlah_stok,0) stok FROM reward_tickets t JOIN menu m ON m.id=t.menu_hadiah_id LEFT JOIN stok_produk s ON s.menu_id=m.id WHERE t.pelanggan_id=? AND t.status='TERSEDIA' ORDER BY t.id ASC");
         $q->execute([$customerId]);
-        return $q->fetchAll();
+        $rows=$q->fetchAll();
+        $limits=(new RecipeModel())->portionLimits();
+        foreach($rows as &$row) $row['stok']=((int)$row['status_aktif']===1?max(0,$limits[(int)$row['menu_hadiah_id']]??0):0);
+        unset($row);
+        return $rows;
     }
 
     public function ticketForUpdate(int $ticketId, int $customerId): ?array {

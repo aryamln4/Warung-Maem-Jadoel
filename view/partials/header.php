@@ -9,6 +9,8 @@ $isCustomerArea = str_starts_with($route,
 'review/') || str_starts_with($route,
 'customer/') || $route === 'chat' || str_starts_with($route,
 'chat/') || $route === 'auth/profile';
+$isChatThread = in_array($route,['chat/thread','admin/chat-thread'],true);
+$isChatPage = $isChatThread || in_array($route,['chat','admin/chat'],true);
 $isAuthPage = str_starts_with($route,
 'auth/');
 // Semua halaman publik memakai footer landing yang sama. Ambil pengaturan
@@ -73,6 +75,7 @@ $adminNav = [
 $adminDefaultTabs = ['admin/operations'=>'pengeluaran','admin/customers'=>'pelanggan','admin/menu'=>'produk'];
 $adminCurrentTab = $adminPanel ?? $tab ?? $initialTab ?? ($_GET['tab'] ?? null);
 $adminItemIsActive = static function (array $item) use ($route, $adminDefaultTabs, $adminCurrentTab): bool {
+    if ($route==='admin/chat-thread' && ($item['route']??'')==='admin/chat') return true;
     if ($route !== ($item['route'] ?? '')) return false;
     if (isset($item['tab'])) {
         $currentTab = (string)($adminCurrentTab ?? $adminDefaultTabs[$route] ?? '');
@@ -112,9 +115,25 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
 <?php endif; ?>
 <?php if ($hasPublicFooter): ?>
 <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/landing-reference.css?v=<?= asset_version('assets/css/landing-reference.css') ?>">
+<link rel="stylesheet" href="<?= APP_URL ?>/assets/css/brand-info-pages.css?v=<?= asset_version('assets/css/brand-info-pages.css') ?>">
+<?php endif; ?>
+<?php if ($isAdminArea || ($isCustomerArea && !empty($_SESSION['customer_id']))): ?>
+<link rel="stylesheet" href="<?=APP_URL?>/assets/css/stock-integration.css?v=<?=asset_version('assets/css/stock-integration.css')?>">
+<?php if ($isChatPage): ?>
+<!-- Chat only: deliver the local layout/client with the page itself, independent of asset URL rewrites and browser/CDN cache. -->
+<style id="wmj-chat-layout-css" data-revision="<?=e(asset_version('assets/css/chat-live.css'))?>"><?php readfile(BASE_PATH.'/public/assets/css/chat-live.css'); ?></style>
+<script id="wmj-chat-layout-client">
+document.addEventListener('DOMContentLoaded', function () {
+<?php readfile(BASE_PATH.'/public/assets/js/chat-live.js'); ?>
+}, {once:true});
+</script>
+<?php else: ?>
+<link rel="stylesheet" href="<?=APP_URL?>/assets/css/chat-live.css?v=<?=asset_version('assets/css/chat-live.css')?>">
+<script defer src="<?=APP_URL?>/assets/js/chat-live.js?v=<?=asset_version('assets/js/chat-live.js')?>"></script>
+<?php endif; ?>
 <?php endif; ?>
 </head>
-<body class="<?= $isAdminArea ? 'admin-layout-body' : ($isCustomerArea ? 'customer-layout-body' : 'public-layout-body') ?>">
+<body class="<?= $isAdminArea ? 'admin-layout-body' : ($isCustomerArea ? 'customer-layout-body' : 'public-layout-body') ?><?= $isChatThread?' chat-thread-body':'' ?>" <?php if($isAdminArea || ($isCustomerArea && !empty($_SESSION['customer_id']))): ?>data-chat-inbox-url="<?=e(APP_URL)?>/index.php?r=<?=$isAdminArea?'admin/chat-unread':'chat/unread'?>"<?php endif; ?>>
 
 <?php if ($isAdminArea): ?>
 
@@ -159,8 +178,8 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
                         <?php if (($item['route'] ?? '') === 'admin/orders'): ?>
                             <span class="order-light-counts" id="sidebarOrderCounts" aria-label="Jumlah pesanan berdasarkan status" hidden><span class="order-light red" data-count="masuk" title="Pesanan masuk">0</span><span class="order-light blue" data-count="diterima" title="Pesanan diterima">0</span><span class="order-light yellow" data-count="proses" title="Pesanan diproses">0</span><span class="order-light green" data-count="siap" title="Pesanan siap">0</span></span>
                         <?php endif; ?>
-                        <?php if (($item['route'] ?? '') === 'admin/chat' && $adminChatUnread > 0): ?>
-                            <span class="ec-badge" id="sidebarChatBadge" style="position:static;margin-left:auto;border:0"><?=$adminChatUnread > 99 ? '99+' : $adminChatUnread?></span>
+                        <?php if (($item['route'] ?? '') === 'admin/chat' ): ?>
+                            <span class="ec-badge" id="sidebarChatBadge" data-chat-badge <?=$adminChatUnread>0?'':'hidden'?> style="position:static;margin-left:auto;border:0"><?=$adminChatUnread > 99 ? '99+' : $adminChatUnread?></span>
                         <?php endif; ?>
                     </a>
                 <?php endif; ?>
@@ -230,7 +249,8 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
         <nav class="ec-nav" aria-label="Navigasi pelanggan" data-customer-nav>
             <a class="ec-nav-link <?= $route === 'order/menu' ? 'active' : '' ?>" data-nav-section="products" href="<?= APP_URL ?>/index.php?r=order/menu"><?= icon('menu') ?> Menu</a>
             <a class="ec-nav-link <?= in_array($route, ['order/history', 'order/detail'], true) ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=order/history"><?= icon('receipt') ?> Pesanan</a>
-            <a class="ec-nav-link <?= str_starts_with($route, 'chat') ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=chat"><?= icon('chat') ?> Chat<?php if ($chatUnread > 0): ?><span class="ec-nav-dot" aria-label="<?= $chatUnread ?> pesan baru"></span><?php endif; ?></a>
+            <a class="ec-nav-link <?= in_array($route, ['review/mine', 'review/create'], true) ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=review/mine"><?= icon('star') ?> Ulasan</a>
+            <a class="ec-nav-link <?= str_starts_with($route, 'chat') ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=chat"><?= icon('chat') ?> Chat<span class="ec-nav-dot" data-chat-dot <?=$chatUnread>0?'':'hidden'?> aria-label="<?= $chatUnread ?> pesan baru"></span></a>
             <a class="ec-nav-link <?= $route === 'customer/address' ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=customer/address"><?= icon('map-pin') ?> Lokasi</a>
         </nav>
 
@@ -277,14 +297,29 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
                 <a class="ec-btn ec-btn-sm ec-btn-light" href="<?= APP_URL ?>/index.php?r=order/menu">Masuk ke Pesanan</a>
                 <a class="ec-account" href="<?= APP_URL ?>/index.php?r=auth/profile"><span class="ec-avatar"><?= e($customerInitial ?? 'P') ?></span><span class="ec-account-copy"><small>Halo,</small><strong><?= e($customerFirstName ?? 'Pelanggan') ?></strong></span></a>
             <?php else: ?>
-                <button class="ec-btn ec-btn-sm ec-btn-light" type="button" data-modal-open="#loginModal">Masuk</button>
-                <button class="ec-btn ec-btn-sm ec-btn-dark" type="button" data-modal-open="#registerModal">Daftar</button>
+                <button class="ec-btn ec-btn-sm ec-btn-light" type="button" data-modal-open="#loginModal" data-public-auth-action>Masuk</button>
+                <button class="ec-btn ec-btn-sm ec-btn-dark" type="button" data-modal-open="#registerModal" data-public-auth-action>Daftar</button>
             <?php endif;
 ?>
-            <button class="ec-icon-btn ec-menu-toggle" type="button" onclick="document.getElementById('publicMobileNav').classList.toggle('open')" aria-label="Buka menu homepage"><?= icon('menu') ?></button>
+            <button class="ec-icon-btn ec-menu-toggle" type="button" data-public-menu-toggle aria-controls="publicMobileNav" aria-expanded="false" aria-label="Buka menu navigasi"><?= icon('menu') ?></button>
         </div>
     </div>
-    <div class="customer-mobile-nav ec-mobile-drawer" id="publicMobileNav">
+    <nav class="customer-mobile-nav ec-mobile-drawer" id="publicMobileNav" aria-label="Navigasi utama versi mobile">
+        <div class="public-mobile-account-actions" aria-label="Aksi akun">
+            <span class="public-mobile-account-label"><?php if (!empty($_SESSION['admin_id'])): ?>AKUN ADMINISTRATOR<?php elseif (!empty($_SESSION['customer_id'])): ?>AKUN PELANGGAN<?php else: ?>AKSES AKUN<?php endif; ?></span>
+            <div class="public-mobile-account-buttons">
+                <?php if (!empty($_SESSION['admin_id'])): ?>
+                    <a class="ec-btn ec-btn-sm ec-btn-light" href="<?= APP_URL ?>/index.php?r=admin/dashboard">Dashboard</a>
+                    <a class="ec-btn ec-btn-sm ec-btn-dark" href="<?= APP_URL ?>/index.php?r=auth/admin-logout">Keluar</a>
+                <?php elseif (!empty($_SESSION['customer_id'])): ?>
+                    <a class="ec-btn ec-btn-sm ec-btn-light" href="<?= APP_URL ?>/index.php?r=order/menu">Masuk ke Pesanan</a>
+                    <a class="ec-btn ec-btn-sm ec-btn-dark" href="<?= APP_URL ?>/index.php?r=auth/profile">Profil</a>
+                <?php else: ?>
+                    <button class="ec-btn ec-btn-sm ec-btn-light" type="button" data-modal-open="#loginModal">Masuk</button>
+                    <button class="ec-btn ec-btn-sm ec-btn-dark" type="button" data-modal-open="#registerModal">Daftar</button>
+                <?php endif; ?>
+            </div>
+        </div>
         <a href="<?= APP_URL ?>/#beranda">Beranda</a>
         <a href="<?= APP_URL ?>/#voucher">Voucher</a>
         <a href="<?= APP_URL ?>/#menu">Menu</a>
@@ -292,9 +327,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
         <a href="<?= APP_URL ?>/#faq">FAQ</a>
         <a href="<?= APP_URL ?>/#ulasan-pelanggan">Ulasan</a>
         <a href="<?= APP_URL ?>/#lokasi">Lokasi</a>
-        <?php if (!empty($_SESSION['admin_id'])): ?><a href="<?= APP_URL ?>/index.php?r=admin/dashboard">Dashboard</a><a href="<?= APP_URL ?>/index.php?r=auth/admin-logout">Keluar</a><?php elseif (!empty($_SESSION['customer_id'])): ?><a href="<?= APP_URL ?>/index.php?r=order/menu">Masuk ke Pesanan</a><a href="<?= APP_URL ?>/index.php?r=auth/profile">Profil</a><?php else: ?><button type="button" data-modal-open="#loginModal">Masuk</button><button type="button" data-modal-open="#registerModal">Daftar</button><?php endif;
-?>
-    </div>
+    </nav>
 </header>
 
 <?php if (empty($_SESSION['admin_id']) && empty($_SESSION['customer_id'])): ?>

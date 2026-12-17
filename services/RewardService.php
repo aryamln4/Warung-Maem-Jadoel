@@ -44,6 +44,10 @@ final class RewardService {
         $own = !$this->db->inTransaction();
         if ($own) $this->db->beginTransaction();
         try {
+            $lock=$this->db->prepare('SELECT stock_reference_only,stock_processed_at,stock_reversed_at FROM transaksi_penjualan WHERE id=? FOR UPDATE');
+            $lock->execute([$txId]);$order=$lock->fetch();
+            if(!$order) throw new RuntimeException('Pesanan tidak ditemukan.');
+            if(empty($order['stock_reference_only'])&&!empty($order['stock_processed_at'])&&empty($order['stock_reversed_at'])) {
             $free = $this->db->prepare('SELECT menu_id,SUM(qty) qty FROM detail_transaksi WHERE transaksi_id=? AND is_gratis=1 GROUP BY menu_id ORDER BY menu_id');
             $free->execute([$txId]);
             foreach ($free->fetchAll() as $item) {
@@ -54,6 +58,7 @@ final class RewardService {
                 if ($u->rowCount() !== 1) throw new RuntimeException('Stok produk bonus tidak ditemukan saat pembatalan.');
                 $this->db->prepare("INSERT INTO kartu_stok(stok_produk_id,jenis,jumlah,keterangan) SELECT id,'MASUK',?,? FROM stok_produk WHERE menu_id=?")
                     ->execute([$qty, 'Pelepasan tiket bonus pesanan #'.$txId, $menuId]);
+            }
             }
             $this->db->prepare('DELETE FROM detail_transaksi WHERE transaksi_id=? AND is_gratis=1')->execute([$txId]);
             $this->rewards->releaseTicket($txId);

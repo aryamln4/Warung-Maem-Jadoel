@@ -5821,7 +5821,7 @@ small,.small {
   justify-content: flex-end;
   padding: clamp(18px,5vw,72px);
   overflow: hidden;
-  background-image: linear-gradient(90deg,rgba(18,13,9,.08),rgba(18,13,9,.12) 42%,rgba(18,13,9,.48)),url('../images/login-background.png');
+  background-image: linear-gradient(90deg,rgba(18,13,9,.08),rgba(18,13,9,.12) 42%,rgba(18,13,9,.48)),url('../images/banner.jpeg');
   background-size: cover;
   background-position: center;
 }
@@ -6091,7 +6091,7 @@ p,small,.text-muted {
   display: grid;
   place-items: center;
   padding: 28px;
-  background-image: linear-gradient(90deg,rgba(20,16,12,.30),rgba(20,16,12,.08)),url('../images/login-background.png');
+  background-image: linear-gradient(90deg,rgba(20,16,12,.30),rgba(20,16,12,.08)),url('../images/banner.jpeg');
   background-size: cover;
   background-position: center;
 }
@@ -6625,7 +6625,7 @@ body:has(.combined-login-page) .combined-login-page {
   padding: clamp(24px,4vh,48px) 20px!important;
   display: grid!important;
   place-items: center!important;
-  background-image: linear-gradient(90deg,rgba(20,16,12,.28),rgba(20,16,12,.12)),url('../images/login-background.png')!important;
+  background-image: linear-gradient(90deg,rgba(20,16,12,.28),rgba(20,16,12,.12)),url('../images/banner.jpeg')!important;
   background-size: cover!important;
   background-position: center!important;
 }

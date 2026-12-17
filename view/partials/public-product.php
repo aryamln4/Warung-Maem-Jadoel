@@ -1,6 +1,7 @@
 <?php $productPhotoUrl=StoreLocationRules::imageUrl($m['foto']??''); ?>
         <article class="landing-menu-card" data-public-product data-category="<?=e($m['kategori'])?>">
           <div class="landing-menu-photo">
+            <?php if (isset($rank, $m['total_terjual'])): ?><span class="landing-best-seller-badge" aria-label="Peringkat menu terlaris nomor <?= (int)$rank ?>">#<?= (int)$rank ?> TERLARIS</span><?php endif; ?>
             <?php if($productPhotoUrl): ?><img src="<?=e($productPhotoUrl)?>" alt="<?=e($m['nama_produk'])?>" loading="lazy"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
 ?>
           </div>
@@ -8,6 +9,7 @@
             <span><?=e($m['kategori'])?></span>
             <h3><?=e($m['nama_produk'])?></h3>
             <p><?=e($m['deskripsi'] ?: 'Menu favorit Warung Maem Jadoel dengan rasa khas dan pilihan sesuai selera.')?></p>
+            <?php if (isset($rank, $m['total_terjual'])): ?><div class="landing-menu-popularity"><span><?=number_format((int)$m['total_terjual'],0,',','.')?> terjual</span><span><?=number_format((int)($m['jumlah_transaksi']??0),0,',','.')?> pesanan selesai</span></div><?php endif; ?>
             <div class="landing-menu-meta"><strong>Rp <?=number_format($m['harga'], 0, ',', '.')?></strong><small class="<?= $stok>0 ? 'is-available' : 'is-empty' ?>"><?= $stok>0 ? 'Stok: '.number_format($stok, 0, ',', '.') : 'Stok: 0 · Habis' ?></small></div>
             <button type="button" class="landing-menu-order-btn" data-modal-open="#landingProductModal<?= (int)$m['id'] ?>">Lihat detail <?= icon('arrow-right') ?></button>
           </div>

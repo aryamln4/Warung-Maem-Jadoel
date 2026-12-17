@@ -38,6 +38,13 @@ try {
 
     switch ($route) {
 
+        case 'info/reviews':
+            $review = new ReviewController();
+            $review->publicPage();
+            break;
+
+        case 'info/promo':
+        case 'info/about':
         case 'info/faq':
         case 'info/location':
         case 'info/blog':
@@ -294,6 +301,10 @@ try {
         case 'admin/chat-fetch':
             $chat = new ChatController();
             $chat->adminFetch();
+            break;
+
+        case 'chat/unread':
+            (new ChatController())->unread();
             break;
 
         case 'admin/chat-unread':

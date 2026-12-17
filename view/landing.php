@@ -191,12 +191,11 @@ require BASE_PATH.'/view/partials/header.php';
   </section>
 
   <section id="menu" class="landing-section landing-menu-section">
-    <div class="landing-narrow"><div class="landing-section-head"><div><span class="landing-eyebrow">MENU PILIHAN</span><h2>Menu favorit pelanggan.</h2><p>Menu yang paling sering dipilih untuk menemani waktu makanmu.</p></div><a class="landing-outline-btn" href="<?=APP_URL?>/index.php?r=public/menu">Lihat semua menu</a></div>
+    <div class="landing-narrow"><div class="landing-section-head"><div><span class="landing-eyebrow">MENU PILIHAN</span><h2>Menu favorit pelanggan.</h2><p>Tiga menu dengan jumlah pembelian terbanyak berdasarkan transaksi yang sudah selesai.</p></div><a class="landing-outline-btn" href="<?=APP_URL?>/index.php?r=public/menu">Lihat semua menu</a></div>
       <div class="landing-menu-grid">
-      <?php if (!$featured): ?><p class="landing-menu-empty">Belum ada menu yang tersedia.</p><?php endif; ?>
-      <?php foreach(array_slice($featured,
-0,
-3) as $m): ?>
+      <?php if (!$featured): ?><p class="landing-menu-empty">Belum ada data transaksi selesai untuk menentukan menu favorit pelanggan.</p><?php endif; ?>
+      <?php foreach($featured as $rank=>$m): ?>
+        <?php $rank=(int)$rank+1; ?>
         <?php $menuToppings=$toppingsByMenu[(int)$m['id']] ?? [];
 $stok=(int)($m['stok']??0);
 ?>
@@ -278,7 +277,7 @@ if(!$reviewItems): ?><div class="landing-empty-review">Belum ada ulasan pelangga
 5-(int)$r['rating'])?></div><p>“<?=nl2br(e($r['komentar']?:'Pelanggan memberikan rating tanpa komentar.'))?>”</p><strong><?=e($r['nama'])?></strong><small><?=date('d M Y',
 strtotime($r['created_at']))?></small></article><?php endforeach;
 ?></div></div></div><?php endif;
-?></div></section>
+?></div><div class="landing-reviews-more"><a class="landing-outline-btn" href="<?=APP_URL?>/index.php?r=info/reviews">Lihat semua ulasan <?=icon('arrow-right')?></a></div></section>
 
   <section id="lokasi" class="landing-section landing-location">
   <div class="landing-narrow landing-location-card store-location-card">

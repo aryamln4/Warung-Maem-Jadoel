@@ -14,7 +14,7 @@ class CartModel extends BaseModel {
     }
     public function items(int $customerId): array {
         $s = $this->db->prepare("SELECT ki.*,m.nama_produk,m.harga,m.foto,m.status_aktif,km.nama kategori,
-                t.nama topping_name,t.harga_tambahan,t.status_aktif topping_active,m.punya_topping,m.punya_level_pedas, EXISTS(SELECT 1 FROM menu_topping mt WHERE mt.menu_id=m.id AND mt.topping_id=ki.topping_id) topping_allowed,COALESCE(sp.jumlah_stok,0) stok
+                t.nama topping_name,t.harga_tambahan,t.status_aktif topping_active,m.punya_topping,m.punya_level_pedas, EXISTS(SELECT 1 FROM menu_topping mt WHERE mt.menu_id=m.id AND mt.topping_id=ki.topping_id) topping_allowed,COALESCE(sp.stok_acuan,sp.jumlah_stok,0) stok
             FROM keranjang_item ki
             JOIN keranjang k ON k.id=ki.keranjang_id
             JOIN menu m ON m.id=ki.menu_id
@@ -25,7 +25,10 @@ class CartModel extends BaseModel {
             ORDER BY ki.id ASC");
         $s->execute([$customerId]);
         $rows = $s->fetchAll();
+        $limits=$rows?(new RecipeModel())->portionLimits():[];
         foreach ($rows as &$r) {
+            $r['stok_produk']=(int)$r['stok'];
+            $r['stok']=max(0,$limits[(int)$r['menu_id']]??0);
             $r['unit_price'] = (float)$r['harga'] + (float)($r['harga_tambahan'] ?? 0);
             $r['subtotal'] = $r['unit_price'] * (int)$r['qty'];
         }
@@ -68,11 +71,13 @@ class CartModel extends BaseModel {
     ?int $toppingId,
     ?int $level): void {
         if ($qty < 1 || $qty > 1000) throw new RuntimeException('Jumlah produk tidak valid.');
-        $m = $this->db->prepare("SELECT m.*,COALESCE(sp.jumlah_stok,0) stok FROM menu m LEFT JOIN stok_produk sp ON sp.menu_id=m.id WHERE m.id=? AND m.status_aktif=1 LIMIT 1");
+        $m = $this->db->prepare("SELECT m.*,COALESCE(sp.stok_acuan,sp.jumlah_stok,0) stok FROM menu m LEFT JOIN stok_produk sp ON sp.menu_id=m.id WHERE m.id=? AND m.status_aktif=1 LIMIT 1");
         $m->execute([$menuId]);
         $menu = $m->fetch();
         if (!$menu) throw new RuntimeException('Produk tidak tersedia.');
-        if ((int)$menu['stok'] < $qty) throw new RuntimeException('Stok produk tidak mencukupi.');
+        $limits=(new RecipeModel())->portionLimits();
+        $menu['stok']=max(0,$limits[$menuId]??0);
+        if ((int)$menu['stok'] < $qty) throw new RuntimeException('Stok siap dipesan untuk '.$menu['nama_produk'].' hanya '.$menu['stok'].' porsi.');
         if (!(int)$menu['punya_topping']) $toppingId = null;
         if ($toppingId) {
             $t = $this->db->prepare("SELECT 1 FROM menu_topping mt JOIN topping t ON t.id=mt.topping_id WHERE mt.menu_id=? AND mt.topping_id=? AND t.status_aktif=1");
@@ -112,7 +117,7 @@ class CartModel extends BaseModel {
     int $qty): void {
         $qty = max(0,
         $qty);
-        $s = $this->db->prepare("SELECT ki.id,ki.menu_id,ki.keranjang_id,m.status_aktif,COALESCE(sp.jumlah_stok,0) stok FROM keranjang_item ki JOIN keranjang k ON k.id=ki.keranjang_id JOIN menu m ON m.id=ki.menu_id LEFT JOIN stok_produk sp ON sp.menu_id=m.id WHERE ki.id=? AND k.pelanggan_id=?");
+        $s = $this->db->prepare("SELECT ki.id,ki.qty,ki.menu_id,ki.keranjang_id,m.status_aktif,COALESCE(sp.stok_acuan,sp.jumlah_stok,0) stok FROM keranjang_item ki JOIN keranjang k ON k.id=ki.keranjang_id JOIN menu m ON m.id=ki.menu_id LEFT JOIN stok_produk sp ON sp.menu_id=m.id WHERE ki.id=? AND k.pelanggan_id=?");
         $s->execute([$itemId,
         $customerId]);
         $row = $s->fetch();
@@ -124,7 +129,11 @@ class CartModel extends BaseModel {
         }
         $sum=$this->db->prepare('SELECT COALESCE(SUM(qty),0) FROM keranjang_item WHERE keranjang_id=? AND menu_id=? AND id<>?');
         $sum->execute([$row['keranjang_id'],$row['menu_id'],$itemId]);
-        if (!(int)$row['status_aktif'] || (int)$sum->fetchColumn()+$qty > (int)$row['stok']) throw new RuntimeException('Jumlah melebihi stok tersedia.');
+        $other=(int)$sum->fetchColumn();
+        $limits=(new RecipeModel())->portionLimits();
+        $available=max(0,$limits[(int)$row['menu_id']]??0);
+        // Pengurangan tetap dibolehkan walaupun stok baru turun drastis.
+        if ($qty>(int)$row['qty'] && (!(int)$row['status_aktif'] || $other+$qty>$available)) throw new RuntimeException('Jumlah melebihi stok siap dipesan ('.$available.' porsi).');
         $this->db->prepare("UPDATE keranjang_item SET qty=? WHERE id=?")->execute([$qty,
         $itemId]);
     }
@@ -138,12 +147,13 @@ class CartModel extends BaseModel {
         $this->db->prepare("DELETE ki FROM keranjang_item ki JOIN keranjang k ON k.id=ki.keranjang_id WHERE k.pelanggan_id=?")
         ->execute([$customerId]);
     }
+    protected function assertRecipeAvailability(array $items): void { (new RecipeModel())->assertIngredientsAvailable($items); }
     /** Bentuk data yang dipakai OrderModel::createOrder(). */
     public function checkoutItems(int $customerId): array {
         $items = [];
         $total = 0.0;
         $qty = 0;
-        $perMenu=[];
+        $perMenu=[]; $available=[];
         foreach ($this->items($customerId) as $i) {
             if (!(int)$i['status_aktif']) throw new RuntimeException('Produk tidak aktif. Hapus item dari keranjang.');
             if ($i['topping_id'] !== null && (!(int)$i['punya_topping'] || !(int)$i['topping_active'] || !(int)$i['topping_allowed'])) throw new RuntimeException('Topping berubah. Hapus dan pilih ulang produk.');
@@ -152,7 +162,7 @@ class CartModel extends BaseModel {
             if ((int)$i['qty']<1) throw new RuntimeException('Jumlah produk tidak valid.');
             $id=(int)$i['menu_id'];
             $perMenu[$id]=($perMenu[$id]??0)+(int)$i['qty'];
-            if ($perMenu[$id]>(int)$i['stok']) throw new RuntimeException('Total variasi produk melebihi stok. Kurangi jumlah di keranjang.');
+            $available[$id]=(int)$i['stok'];
             $items[] = [
             'menu_id' => (int)$i['menu_id'],
             'nama_produk' => $i['nama_produk'],
@@ -168,6 +178,8 @@ class CartModel extends BaseModel {
             $total += (float)$i['subtotal'];
             $qty += (int)$i['qty'];
         }
+        if ($items) $this->assertRecipeAvailability($items);
+        foreach ($perMenu as $id=>$n) if($n>$available[$id]) throw new RuntimeException('Jumlah melebihi stok siap dipesan. Kurangi jumlah di keranjang.');
         return ['items' => $items,
         'total' => $total,
         'qty' => $qty];

@@ -81,7 +81,7 @@ class OrderModel extends BaseModel {
                 $rewardTicket = (new RewardModel())->ticketForUpdate($rewardTicketId, $customerId);
                 if (!$rewardTicket) throw new RuntimeException('Tiket bonus tidak tersedia atau sudah pernah digunakan.');
             }
-            $s = $this->db->prepare("INSERT INTO transaksi_penjualan(nomor_pesanan,pelanggan_id,meja_id,alamat_id,voucher_id,reward_ticket_id,jenis_pesanan,sumber_pesanan,status_pesanan,metode_bayar,status_pembayaran,total_bayar,ongkir,potongan_voucher) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+            $s = $this->db->prepare("INSERT INTO transaksi_penjualan(nomor_pesanan,pelanggan_id,meja_id,alamat_id,voucher_id,reward_ticket_id,jenis_pesanan,sumber_pesanan,status_pesanan,metode_bayar,status_pembayaran,total_bayar,ongkir,potongan_voucher,stock_reference_only) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)");
             $s->execute(['TEMP-'.bin2hex(random_bytes(8)),
             $customerId,
             $tableId,
@@ -130,6 +130,9 @@ class OrderModel extends BaseModel {
                     ->execute([$tx, (int)$rewardTicket['menu_hadiah_id'], (float)$rewardTicket['harga']]);
                 (new RewardModel())->reserveTicket($rewardTicketId, $tx);
             }
+            $ingredientItems=$items;
+            if ($rewardTicket) $ingredientItems[]=['menu_id'=>(int)$rewardTicket['menu_hadiah_id'],'qty'=>1];
+            (new RecipeModel())->assertIngredientsAvailable($ingredientItems);
             $this->stockOutForOrder($tx);
             (new RecipeModel())->consumeForOrder($tx);
             $this->db->prepare('INSERT INTO reservasi_stok(transaksi_id) VALUES(?)')->execute([$tx]);
@@ -245,7 +248,7 @@ class OrderModel extends BaseModel {
     private function restoreStockForCancelledOrder(array $row): void {
         $tx = (int)$row['id'];
         if (!empty($row['stock_reversed_at'])) return;
-        if (!empty($row['stock_processed_at'])) {
+        if (!empty($row['stock_processed_at']) && empty($row['stock_reference_only'])) {
             $q = $this->db->prepare('SELECT menu_id,SUM(qty) qty FROM detail_transaksi WHERE transaksi_id=? AND is_gratis=0 GROUP BY menu_id ORDER BY menu_id');
             $q->execute([$tx]);
             foreach ($q->fetchAll() as $item) {
@@ -391,7 +394,10 @@ class OrderModel extends BaseModel {
                 if ($shippingStatus !== null) (new ShippingModel())->setStatus($tx, $shippingStatus);
             }
             if ($status === 'SELESAI') {
-                $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,DATE(tanggal),total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE transaksi_id=VALUES(transaksi_id)')->execute([$tx]);
+                // Gunakan tanggal saat pembayaran diterima (zona waktu aplikasi, Asia/Jakarta),
+                // bukan tanggal ketika pelanggan pertama kali membuat pesanan.
+                $paymentDate = date('Y-m-d');
+                $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,?,total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE jumlah=VALUES(jumlah)')->execute([$paymentDate, $tx]);
                 // Poin baru diberikan setelah transaksi benar-benar selesai, bukan saat baru dibayar.
                 $this->applyRewardOnce($row);
             }
@@ -442,8 +448,7 @@ class OrderModel extends BaseModel {
             $nomor = trim((string)($row['nomor_pesanan'] ?? ''));
             $nomor = $nomor !== '' ? $nomor : '#'.$tx;
             $message = 'Pesanan '.$nomor.' '.$label;
-            $this->db->prepare("INSERT INTO chat_pesan(thread_id,pengirim,isi,dibaca_admin_at) VALUES(?,'ADMIN',?,NOW())")->execute([$threadId, $message]);
-            $this->db->prepare('UPDATE chat_thread SET last_message_at=NOW() WHERE id=?')->execute([$threadId]);
+            (new ChatModel())->send($threadId,'ADMIN',$message);
         } catch (Throwable $e) {
             error_log('[Chat status pesanan #'.$tx.'] '.$e->getMessage());
         }
@@ -469,7 +474,10 @@ class OrderModel extends BaseModel {
             (new RecipeModel())->consumeForOrder($tx);
             $this->db->prepare("UPDATE reservasi_stok SET status='TERPAKAI' WHERE transaksi_id=? AND status='AKTIF'")->execute([$tx]);
             // Catat penerimaan pembayaran sekali agar refund dapat mengimbangi pendapatan.
-            $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,DATE(tanggal),total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE transaksi_id=VALUES(transaksi_id)')->execute([$tx]);
+            // Catat pemasukan pada tanggal pembayaran benar-benar diverifikasi,
+            // mengikuti zona waktu aplikasi (APP_TIMEZONE), bukan tanggal order dibuat.
+            $paymentDate = date('Y-m-d');
+            $this->db->prepare('INSERT INTO jurnal_penjualan(transaksi_id,tanggal,jumlah) SELECT id,?,total_bayar FROM transaksi_penjualan WHERE id=? ON DUPLICATE KEY UPDATE jumlah=VALUES(jumlah)')->execute([$paymentDate, $tx]);
             $this->db->commit();
             $this->notifyStatusChange($row, 'DITERIMA');
         } catch (Throwable $e) {
@@ -484,16 +492,33 @@ class OrderModel extends BaseModel {
     }
 
     public function lowStock(): array {
-        return $this->db->query("SELECT s.*,m.nama_produk FROM stok_produk s JOIN menu m ON m.id=s.menu_id WHERE s.jumlah_stok<=s.stok_minimum ORDER BY s.jumlah_stok ASC")->fetchAll();
+        $rows=$this->db->query("SELECT s.*,m.nama_produk FROM stok_produk s JOIN menu m ON m.id=s.menu_id WHERE m.status_aktif=1")->fetchAll();
+        $targets=[];foreach($rows as $row)$targets[(int)$row['menu_id']]=(int)($row['stok_acuan']??$row['jumlah_stok']);
+        $profiles=(new RecipeModel())->diagnostics($targets);
+        $alerts=[];
+        foreach($rows as $row){
+            $p=$profiles[(int)$row['menu_id']]??null;
+            $row['orderable']=$p['capacity']??0;
+            $row['stock_reason']=$p?implode(', ',array_map(static fn($b)=>$b['nama_bahan'].' ('.$b['status'].')',array_filter($p['ingredients'],static fn($b)=>$b['warning']))):'Resep belum tersedia';
+            if($row['orderable']<=(int)$row['stok_minimum']||($p['warning']??true)) $alerts[]=$row;
+        }
+        usort($alerts,static fn($a,$b)=>($a['orderable']<=>$b['orderable'])?:strcasecmp($a['nama_produk'],$b['nama_produk']));
+        return $alerts;
     }
     public function stockOutForOrder(int $tx): void {
         $own = !$this->db->inTransaction();
         if ($own) $this->db->beginTransaction();
         try {
-            $lock = $this->db->prepare("SELECT stock_processed_at FROM transaksi_penjualan WHERE id=? FOR UPDATE");
+            $lock = $this->db->prepare("SELECT stock_processed_at,stock_reference_only FROM transaksi_penjualan WHERE id=? FOR UPDATE");
             $lock->execute([$tx]);
-            $processed = $lock->fetchColumn();
-            if ($processed !== null && $processed !== false) {
+            $order = $lock->fetch();
+            if (!$order) throw new RuntimeException('Pesanan tidak ditemukan.');
+            if ($order['stock_processed_at'] !== null) {
+                if ($own) $this->db->commit();
+                return;
+            }
+            if (!empty($order['stock_reference_only'])) {
+                $this->db->prepare("UPDATE transaksi_penjualan SET stock_processed_at=NOW() WHERE id=?")->execute([$tx]);
                 if ($own) $this->db->commit();
                 return;
             }

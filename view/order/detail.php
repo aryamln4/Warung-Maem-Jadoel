@@ -106,7 +106,7 @@ if ($order['jenis_pesanan'] === 'DELIVERY' && in_array($order['status_pesanan'],
           <?php if (!$deliveryAwaitingLocation): ?><div><dt>Ongkir</dt><dd><?=rupiah($order['ongkir'] ?? 0)?></dd></div><?php endif; ?>
           <?php if ((float)($order['potongan_voucher'] ?? 0) > 0): ?><div><dt>Potongan voucher</dt><dd>− <?=rupiah($order['potongan_voucher'])?></dd></div><?php endif; ?>
         </dl>
-        <?php if ($chatThread): ?><a class="order-detail-chat-link" href="<?=APP_URL?>/index.php?r=chat/thread&id=<?=(int)$chatThread['id']?>"><?=icon('chat')?> <?=($isQris && !$isPaid && $order['status_pesanan'] !== 'DIBATALKAN') ? 'Buka chat untuk konfirmasi pembayaran' : 'Chat pesanan dengan warung'?></a><?php endif; ?>
+        <a class="order-detail-chat-link" href="<?=APP_URL?>/index.php?r=chat/thread&order=<?=(int)$order['id']?>"><?=icon('chat')?> <?=($isQris && !$isPaid && $order['status_pesanan'] !== 'DIBATALKAN') ? 'Buka chat untuk konfirmasi pembayaran' : 'Chat pesanan dengan warung'?></a>
       </div>
     </section>
 

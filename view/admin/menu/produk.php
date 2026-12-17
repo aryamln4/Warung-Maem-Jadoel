@@ -1,4 +1,5 @@
 <section id="produk" class="admin-section-anchor">
+    <?php $productView = (($productView ?? 'aktif') === 'arsip') ? 'arsip' : 'aktif'; $productCounts = $productCounts ?? ['aktif'=>count($menus ?? []),'arsip'=>0]; ?>
     <?php $selectedMenu=$editMenu; $selectedToppings=$menuToppingIds; foreach ($selectedMenu ? [null,$selectedMenu] : [null] as $formMenu):
       $editMenu=$formMenu; $isEdit=(bool)$editMenu; $menuToppingIds=$isEdit?$selectedToppings:[]; ?>
     <div class="modal fade admin-crud-modal" id="productModal<?= $isEdit ? '-edit' : '' ?>" tabindex="-1" aria-labelledby="productModalLabel<?= $isEdit ? '-edit' : '' ?>" aria-hidden="true">
@@ -20,7 +21,7 @@
             <div class="col-md-6"><label class="form-label">Kategori <span class="required-mark">*</span></label><select class="form-select" name="kategori_id" required><option value="">Pilih kategori</option><?php foreach($cats as $c): ?><option value="<?=$c['id']?>" <?=($editMenu && (int)$editMenu['kategori_id']===(int)$c['id'])?'selected':''?>><?=e($c['nama'])?></option><?php endforeach;
 ?></select></div>
             <div class="col-md-6"><label class="form-label">Harga <span class="required-mark">*</span></label><div class="input-group"><span class="input-group-text">Rp</span><input class="form-control" type="number" name="harga" min="0" max="9999999999.99" step="0.01" required value="<?=e($editMenu['harga']??'')?>"></div></div>
-            <?php if(!$isEdit): ?><div class="col-md-6"><label class="form-label">Stok awal</label><input class="form-control" type="number" name="stok_awal" min="0" max="2147483647" step="1" value="0" inputmode="numeric"></div><?php endif;
+            <?php if(!$isEdit): ?><div class="col-md-6"><label class="form-label">Acuan porsi (opsional)</label><input class="form-control" type="number" name="stok_awal" min="0" max="2147483647" step="1" value="0" inputmode="numeric"><div class="form-help">Hanya target perencanaan; kapasitas jual mengikuti bahan dan resep.</div></div><?php endif;
 ?>
           </div>
 
@@ -37,6 +38,7 @@
             </div>
             <div>
               <label class="form-label">Upload gambar</label>
+              <?php if($isEdit && !empty($editMenu['foto']) && !StoreLocationRules::imageUrl($editMenu['foto'])): ?><div class="form-help text-warning mb-2">Foto lama tidak ditemukan di folder hosting. Unggah ulang foto produk ini agar tampil kembali pada katalog pelanggan.</div><?php endif; ?>
               <input class="form-control" type="file" name="foto" accept="image/jpeg,image/png,image/webp" id="fotoInput<?= $isEdit ? '-edit' : '' ?>">
               <div class="form-help">Pilih gambar dari komputer. Preview muncul sebelum disimpan.</div>
               <?php if($isEdit && !empty($editMenu['foto'])): ?><label class="form-check mt-2"><input class="form-check-input" type="checkbox" name="hapus_foto" value="1"> <span class="form-check-label">Hapus foto lama</span></label><?php endif;
@@ -89,7 +91,7 @@ true);
           <article class="admin-product-row <?=!(int)$m['status_aktif']?'is-inactive':''?>">
             <div class="admin-product-thumb"><?php if($menuPhotoUrl=StoreLocationRules::imageUrl($m['foto']??'')): ?><img src="<?=e($menuPhotoUrl)?>" alt="<?=e($m['nama_produk'])?>"><?php else: ?><span><?=e($m['kategori'])?></span><?php endif;
 ?></div>
-            <div class="admin-product-info"><div class="product-category"><?=e($m['kategori'])?></div><h3><?=e($m['nama_produk'])?></h3><strong>Rp <?=number_format($m['harga'],
+            <div class="admin-product-info"><div class="product-category"><?=e($m['kategori'])?></div><h3><?=e($m['nama_produk'])?></h3><?php if(!empty($m['foto']) && !StoreLocationRules::imageUrl($m['foto'])): ?><small class="text-warning d-block">Foto tidak ditemukan · unggah ulang</small><?php endif; ?><strong>Rp <?=number_format($m['harga'],
 0,
 ',',
 '.')?></strong><div class="product-meta"><span><?= $m['punya_topping']?'Topping aktif':'Tanpa topping' ?></span><span><?= $m['punya_level_pedas']?'Level 0–5':'Tanpa level' ?></span><span><?= (int)$m['status_aktif']?'Aktif':'Nonaktif' ?></span></div></div>

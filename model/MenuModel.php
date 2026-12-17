@@ -68,12 +68,14 @@ class MenuModel extends BaseModel {
         } catch(Throwable $e) { if($this->db->inTransaction())$this->db->rollBack();throw $e; }
     }
     public function allActive(): array {
-        return $this->db->query("SELECT m.*, k.nama kategori, COALESCE(s.jumlah_stok,0) stok
+        $rows=$this->db->query("SELECT m.*, k.nama kategori, COALESCE(s.stok_acuan,s.jumlah_stok,0) stok
             FROM menu m
             JOIN kategori_menu k ON k.id=m.kategori_id
             LEFT JOIN stok_produk s ON s.menu_id=m.id
             WHERE m.status_aktif=1
             ORDER BY k.nama,m.nama_produk,m.id")->fetchAll();
+        return $this->applyIngredientLimits($rows);
+
     }
     public function byId(int $id): ?array {
         $s=$this->db->prepare("SELECT m.*,k.nama kategori FROM menu m JOIN kategori_menu k ON k.id=m.kategori_id WHERE m.id=?");
@@ -119,11 +121,8 @@ class MenuModel extends BaseModel {
         $d['punya_level_pedas'],
         $d['foto']?:null]);
         $id=(int)$this->db->lastInsertId();
-        $this->db->prepare("INSERT INTO stok_produk(menu_id,jumlah_stok,stok_minimum) VALUES(?,?,?)")->execute([$id,
-        (int)$d['stok_awal'],
-        5]);
-        if ((int)$d['stok_awal']>0) $this->db->prepare("INSERT INTO kartu_stok(stok_produk_id,jenis,jumlah,keterangan) SELECT id,'MASUK',?, 'Stok awal produk' FROM stok_produk WHERE menu_id=?")->execute([(int)$d['stok_awal'],
-        $id]);
+        $this->db->prepare("INSERT INTO stok_produk(menu_id,jumlah_stok,stok_minimum,stok_acuan) VALUES(?,0,5,?)")->execute([$id,
+        (int)$d['stok_awal']]);
         return $id;
     }
     public function syncToppings(int $menuId,
@@ -137,7 +136,53 @@ class MenuModel extends BaseModel {
     public function toppings(): array {
         return $this->db->query("SELECT * FROM topping WHERE status_aktif=1 ORDER BY nama")->fetchAll();
     }
+    /**
+     * Tiga menu terlaris untuk ditampilkan pada landing page.
+     * Peringkat dihitung dari jumlah unit pada transaksi yang sudah selesai
+     * dan pembayarannya terverifikasi. Item bonus/gratis tidak dihitung sebagai
+     * pembelian. Produk yang sudah dinonaktifkan tidak ditampilkan.
+     */
     public function featured(): array {
-        return $this->db->query("SELECT m.*, k.nama kategori, COALESCE(s.jumlah_stok,0) stok FROM menu m JOIN kategori_menu k ON k.id=m.kategori_id LEFT JOIN stok_produk s ON s.menu_id=m.id WHERE m.status_aktif=1 ORDER BY m.created_at DESC, m.id DESC LIMIT 6")->fetchAll();
+        $sql = "SELECT
+                    m.*,
+                    k.nama AS kategori,
+                    COALESCE(s.stok_acuan,s.jumlah_stok,0) AS stok,
+                    sales.total_terjual,
+                    sales.jumlah_transaksi
+                FROM (
+                    SELECT
+                        dt.menu_id,
+                        SUM(dt.qty) AS total_terjual,
+                        COUNT(DISTINCT t.id) AS jumlah_transaksi
+                    FROM detail_transaksi dt
+                    INNER JOIN transaksi_penjualan t ON t.id = dt.transaksi_id
+                    WHERE t.status_pesanan = 'SELESAI'
+                      AND t.status_pembayaran = 'TERVERIFIKASI'
+                      AND COALESCE(dt.is_gratis, 0) = 0
+                    GROUP BY dt.menu_id
+                ) sales
+                INNER JOIN menu m ON m.id = sales.menu_id
+                INNER JOIN kategori_menu k ON k.id = m.kategori_id
+                LEFT JOIN stok_produk s ON s.menu_id = m.id
+                WHERE m.status_aktif = 1
+                ORDER BY sales.total_terjual DESC,
+                         sales.jumlah_transaksi DESC,
+                         m.nama_produk ASC,
+                         m.id ASC
+                LIMIT 3";
+
+        return $this->applyIngredientLimits($this->db->query($sql)->fetchAll());
+    }
+
+    protected function ingredientLimits(): array { return (new RecipeModel())->portionLimits(); }
+
+    private function applyIngredientLimits(array $rows): array {
+        $limits=$this->ingredientLimits();
+        foreach ($rows as &$row) {
+            $row['stok_produk']=(int)($row['stok']??0);
+            $row['stok']=max(0,$limits[(int)$row['id']]??0);
+        }
+        unset($row);
+        return $rows;
     }
 }

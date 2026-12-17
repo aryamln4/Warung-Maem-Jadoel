@@ -10,10 +10,10 @@ class AdminOrderController extends AdminBaseController {
         foreach ($rows as &$row) $row['grouped_items'] = $orderModel->groupItems($orderModel->items((int)$row['id']));
         unset($row);
 
-        $ordersIn = array_values(array_filter($rows, static fn($o) => in_array($o['status_pesanan'], ['MENUNGGU_PEMBAYARAN', 'MENUNGGU_KONFIRMASI'], true)));
-        $ordersAccepted = array_values(array_filter($rows, static fn($o) => $o['status_pesanan'] === 'DITERIMA'));
-        $processStatuses = ['DIPROSES', 'SIAP_DIANTAR', 'DIKIRIM', 'SIAP_DIAMBIL', 'SIAP_DISAJIKAN', 'DISAJIKAN', 'DIKEMAS', 'SEDANG_DIANTAR'];
-        $ordersProcess = array_values(array_filter($rows, static fn($o) => in_array($o['status_pesanan'], $processStatuses, true)));
+        $ordersIn = array_values(array_filter($rows, static fn($o) => OrderRules::boardStage((string)$o['status_pesanan']) === 'masuk'));
+        $ordersAccepted = array_values(array_filter($rows, static fn($o) => OrderRules::boardStage((string)$o['status_pesanan']) === 'diterima'));
+        $ordersProcess = array_values(array_filter($rows, static fn($o) => OrderRules::boardStage((string)$o['status_pesanan']) === 'proses'));
+        $ordersDone = array_values(array_filter($rows, static fn($o) => OrderRules::boardStage((string)$o['status_pesanan']) === 'selesai'));
         $shippingModel = new ShippingModel();
         $storeSettings = $shippingModel->settings();
         $maxDeliveryKm = ShippingModel::MAX_DELIVERY_DISTANCE_KM;
@@ -139,8 +139,8 @@ class AdminOrderController extends AdminBaseController {
         $id = (int)($_POST['id'] ?? 0);
         try {
             $order = (new OrderModel())->adminOrderDetail($id);
-            if (!$order || $order['jenis_pesanan'] !== 'DELIVERY' || $order['status_pesanan'] !== 'SIAP_DIANTAR' || $order['status_pembayaran'] !== 'TERVERIFIKASI') {
-                throw new RuntimeException('Pesanan harus berstatus Siap Diantar terlebih dahulu.');
+            if (!$order || $order['jenis_pesanan'] !== 'DELIVERY' || !in_array($order['status_pesanan'], ['SIAP_DIANTAR', 'DIKEMAS'], true) || $order['status_pembayaran'] !== 'TERVERIFIKASI') {
+                throw new RuntimeException('Pesanan Delivery harus sudah siap diantar terlebih dahulu.');
             }
             (new OrderModel())->adminSetStatus($id, 'DIKIRIM', [
                 'ekspedisi' => (string)($_POST['ekspedisi'] ?? ''),

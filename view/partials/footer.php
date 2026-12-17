@@ -8,7 +8,8 @@
 <nav class="ec-bottom-nav" aria-label="Navigasi pelanggan">
   <a class="<?= ($route ?? '') === 'order/menu' ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=order/menu"><?= icon('menu') ?><span>Menu</span></a>
   <a class="<?= in_array(($route ?? ''), ['order/history', 'order/detail'], true) ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=order/history"><?= icon('receipt') ?><span>Pesanan</span></a>
-  <a class="<?= str_starts_with((string)($route ?? ''), 'chat') ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=chat"><?= icon('chat') ?><span>Chat</span><?php if(($chatUnread ?? 0) > 0): ?><span class="ec-badge"><?= (int)$chatUnread ?></span><?php endif; ?></a>
+  <a class="<?= in_array(($route ?? ''), ['review/mine', 'review/create'], true) ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=review/mine"><?= icon('star') ?><span>Ulasan</span></a>
+  <a class="<?= str_starts_with((string)($route ?? ''), 'chat') ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=chat"><?= icon('chat') ?><span>Chat</span><span class="ec-badge" data-chat-badge <?=($chatUnread??0)>0?'':'hidden'?>><?= (int)($chatUnread??0) ?></span></a>
   <a class="<?= ($route ?? '') === 'customer/address' ? 'active' : '' ?>" href="<?=APP_URL?>/index.php?r=customer/address"><?= icon('map-pin') ?><span>Lokasi</span></a>
 </nav>
 <?php endif; ?>

@@ -4,11 +4,12 @@
       <div class="master-list">
         <?php if(!$recipeSummary): ?><div class="empty-state"><strong>Belum ada produk.</strong><span>Tambahkan produk terlebih dahulu melalui submenu Produk.</span></div><?php endif;
 ?>
-        <?php foreach($recipeSummary as $r): ?>
+        <?php foreach($recipeSummary as $r): $profile=$profiles[(int)$r['id']]??null; ?>
           <div class="master-item recipe-item">
             <div class="recipe-item-info">
               <strong><?=e($r['nama_produk'])?></strong>
-              <small><?=e($r['kategori'])?> · <?= (int)$r['bahan_count'] ?> bahan · stok <?= (int)$r['stok'] ?></small>
+              <small><?=e($r['kategori'])?> · <?= (int)$r['bahan_count'] ?> bahan · acuan <?= (int)$r['stok'] ?> · <strong><?= (int)$r['status_aktif']===1?($profile['capacity']??0):0 ?> porsi siap dijual</strong></small>
+              <div class="wmj-stock-diagnostics"><?php require BASE_PATH.'/view/admin/_recipe_stock_details.php'; ?></div>
             </div>
             <div class="master-actions">
               <a class="btn btn-sm <?= (int)$recipeMenuId === (int)$r['id'] ? 'btn-dark' : 'btn-secondary-soft' ?>" data-recipe-id="<?=(int)$r['id']?>" href="<?=APP_URL?>/index.php?r=admin/menu&tab=resep&resep=<?=$r['id']?>"><?= (int)$r['bahan_count'] ? 'Ubah resep' : 'Atur resep' ?></a>
@@ -38,7 +39,7 @@ $rowCount = max(2, count($existing) + 1);
 for($i=0; $i<$rowCount; $i++): $row=$existing[$i] ?? null;
 ?>
               <div class="row g-2 align-items-end recipe-row mb-2">
-                <div class="col-md-4"><label class="form-label">Bahan</label><select class="form-select" name="bahan_baku_id[]"><option value="">— Pilih bahan —</option><?php foreach($ingredients as $ing): $units=RecipeModel::allowedUnitsFor((string)$ing['satuan']); ?><option value="<?=$ing['id']?>" data-unit="<?=e($ing['satuan'])?>" data-units="<?=e(json_encode($units,JSON_UNESCAPED_UNICODE))?>" <?= $row && (int)$row['bahan_baku_id']===(int)$ing['id'] ? 'selected' : '' ?>><?=e($ing['nama_bahan'])?> (stok: <?=e(rtrim(rtrim(number_format((float)$ing['stok'],3,'.',''),'0'),'.'))?> <?=e($ing['satuan'])?>)</option><?php endforeach;
+                <div class="col-md-4"><label class="form-label">Bahan</label><select class="form-select" name="bahan_baku_id[]"><option value="">— Pilih bahan —</option><?php foreach($ingredients as $ing): $units=RecipeModel::allowedUnitsFor((string)$ing['satuan']); ?><option value="<?=$ing['id']?>" data-unit="<?=e($ing['satuan'])?>" data-units="<?=e(json_encode($units,JSON_UNESCAPED_UNICODE))?>" <?= $row && (int)$row['bahan_baku_id']===(int)$ing['id'] ? 'selected' : '' ?>><?=e($ing['nama_bahan'])?> (layak: <?=e(rtrim(rtrim(number_format((float)$ing['usable'],3,'.',''),'0'),'.'))?> <?=e($ing['satuan'])?> · min: <?=e($ing['stok_minimum']??'belum diatur')?><?=!empty($ing['balance_mismatch'])?' · periksa saldo':(!empty($ing['is_low'])?' · menipis':((float)$ing['usable']<=0?' · habis':''))?>)</option><?php endforeach;
 ?></select></div>
                 <div class="col-md-2"><label class="form-label">Jumlah</label><input class="form-control" type="number" name="jumlah[]" min="0.001" max="999999999.999" step="0.001" value="<?= $row ? e(rtrim(rtrim(number_format((float)$row['jumlah'],
 3,
@@ -69,3 +70,5 @@ for($i=0; $i<$rowCount; $i++): $row=$existing[$i] ?? null;
     <?php endif;
 ?>
   </section>
+
+<?php require BASE_PATH.'/view/admin/_bahan_stock_form.php'; ?>

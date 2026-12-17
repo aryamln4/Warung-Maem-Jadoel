@@ -4,14 +4,43 @@ class InventoryModel extends BaseModel {
     public function all(): array {
         return $this->db->query("SELECT s.*,m.nama_produk,m.satuan,m.foto,m.status_aktif FROM stok_produk s JOIN menu m ON m.id=s.menu_id ORDER BY m.nama_produk")->fetchAll();
     }
-    /** Stok produk jadi dikelola terpisah; bahan baku dipotong otomatis saat pembayaran pesanan dikonfirmasi. */
+    private function writeMinimum(int $id,?float $minimum): void {
+        if($minimum!==null && (!is_finite($minimum)||$minimum<0||$minimum>999999999.999)) throw new RuntimeException('Batas minimum tidak valid.');
+        $this->db->prepare('UPDATE bahan_baku SET stok_minimum=? WHERE id=?')->execute([$minimum,$id]);
+    }
+
+    public function ingredientStocks(): array {
+        $q=$this->db->prepare("SELECT b.*,COALESCE(l.usable,0) usable,COALESCE(l.expired,0) expired,l.next_expiry,
+          (SELECT COUNT(*) FROM resep_produk r WHERE r.bahan_baku_id=b.id) recipe_count
+          FROM bahan_baku b LEFT JOIN (SELECT bahan_baku_id,
+            SUM(CASE WHEN kedaluwarsa IS NULL OR kedaluwarsa>=? THEN sisa ELSE 0 END) usable,
+            SUM(CASE WHEN kedaluwarsa<? THEN sisa ELSE 0 END) expired,
+            MIN(CASE WHEN kedaluwarsa>=? AND sisa>0 THEN kedaluwarsa END) next_expiry
+          FROM lot_bahan GROUP BY bahan_baku_id) l ON l.bahan_baku_id=b.id ORDER BY b.nama_bahan,b.id");
+        $today=date('Y-m-d');$q->execute([$today,$today,$today]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+        $uses=[];
+        foreach($this->db->query("SELECT r.bahan_baku_id,m.nama_produk FROM resep_produk r JOIN menu m ON m.id=r.menu_id WHERE m.status_aktif=1 ORDER BY m.nama_produk")->fetchAll() as $r) $uses[(int)$r['bahan_baku_id']][]=$r['nama_produk'];
+        foreach($rows as &$b){
+            $b['usable']=(float)$b['usable'];$b['expired']=(float)$b['expired'];
+            $b['balance_mismatch']=abs((float)$b['stok']-$b['usable']-$b['expired'])>0.0005;
+            $b['is_low']=$b['stok_minimum']!==null && $b['usable']>0 && $b['usable']<=(float)$b['stok_minimum'];
+            $b['used_by']=$uses[(int)$b['id']]??[];
+        }
+        unset($b);
+        return $rows;
+    }
+    /** Acuan produk hanya untuk perencanaan; saldo lama tetap untuk pesanan historis. */
     public function adjustProduct(int $id, int $amount, string $mode, int $minimum, string $note=''): void {
-        if($id<1 || $minimum<0 || $minimum>2147483647 || $amount<0 || $amount>2147483647 || !in_array($mode,['MASUK','KELUAR','MINIMUM'],true) || ($mode!=='MINIMUM' && $amount===0)) throw new RuntimeException('Data stok tidak valid.');
+        if($id<1 || $minimum<0 || $minimum>2147483647 || $amount<0 || $amount>2147483647 || !in_array($mode,['MASUK','KELUAR','MINIMUM','REFERENCE'],true) || (in_array($mode,['MASUK','KELUAR'],true) && $amount===0)) throw new RuntimeException('Data stok tidak valid.');
         $this->db->beginTransaction();
         try {
             $q=$this->db->prepare('SELECT jumlah_stok,menu_id FROM stok_produk WHERE id=? FOR UPDATE');
             $q->execute([$id]); $row=$q->fetch();
             if(!$row) throw new RuntimeException('Produk tidak ditemukan.');
+            if($mode==='REFERENCE'){
+                $this->db->prepare('UPDATE stok_produk SET stok_acuan=?,stok_minimum=? WHERE id=?')->execute([$amount,$minimum,$id]);
+                $this->db->commit(); return;
+            }
             $current=(int)$row['jumlah_stok'];
             $new=$mode==='MINIMUM'?$current:($mode==='KELUAR'?$current-$amount:$current+$amount);
             if($new<0 || $new>2147483647) throw new RuntimeException('Jumlah stok di luar batas yang diizinkan.');
@@ -21,8 +50,20 @@ class InventoryModel extends BaseModel {
             $this->db->commit();
         } catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
+    /** Perubahan ambang saja, tanpa mengubah lot, kartu stok atau keuangan. NULL = belum diatur. */
+    public function setBahanMinimum(int $id,?float $minimum): void {
+        if ($id<1 || ($minimum!==null && (!is_finite($minimum)||$minimum<0||$minimum>999999999.999))) throw new RuntimeException('Batas minimum tidak valid.');
+        $this->db->beginTransaction();
+        try {
+            $q=$this->db->prepare('SELECT id,archived_at FROM bahan_baku WHERE id=? FOR UPDATE');
+            $q->execute([$id]); $row=$q->fetch();
+            if (!$row || !empty($row['archived_at'])) throw new RuntimeException('Bahan tidak ditemukan atau diarsipkan.');
+            $this->db->prepare('UPDATE bahan_baku SET stok_minimum=? WHERE id=?')->execute([$minimum,$id]);
+            $this->db->commit();
+        } catch(Throwable $e) { if($this->db->inTransaction())$this->db->rollBack(); throw $e; }
+    }
     /** Koreksi bahan tanpa membukukan pembelian fiktif. */
-    public function adjustBahan(int $id,float $amount,string $mode,string $note='',?string $expiry=null): void {
+    public function adjustBahan(int $id,float $amount,string $mode,string $note='',?string $expiry=null,bool $updateMinimum=false,?float $minimum=null): void {
         $amount=round($amount,3);
         if($id<1 || !is_finite($amount) || $amount<=0 || !in_array($mode,['add','subtract','discard'],true)) throw new RuntimeException('Jumlah perubahan tidak valid.');
         $this->db->beginTransaction();
@@ -38,6 +79,7 @@ class InventoryModel extends BaseModel {
             if ($mode==='add') $lots->add($id,$amount,$expiry,'KOREKSI'); else $lots->consume($id,$amount,$mode==='subtract',$mode==='discard');
             $this->db->prepare('UPDATE bahan_baku SET stok=? WHERE id=?')->execute([$new,$id]);
             $this->db->prepare('INSERT INTO kartu_stok_bahan(bahan_baku_id,jenis,jumlah,keterangan) VALUES(?,?,?,?)')->execute([$id,$mode==='add'?'MASUK':'KELUAR',$amount,($mode==='discard'?'Pembuangan kedaluwarsa: ':'Koreksi: ').$note]);
+            if($updateMinimum) $this->writeMinimum($id,$minimum);
             $this->db->commit();
         } catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
@@ -75,8 +117,8 @@ class InventoryModel extends BaseModel {
             if(!$bahan || !empty($bahan['archived_at'])) throw new RuntimeException('Bahan EXP tidak ditemukan atau sudah diarsipkan.');
             $lots=new LotModel();
             $lots->assertBalance($id,(float)$bahan['stok']);
-            $select=$this->db->prepare('SELECT id,sisa FROM lot_bahan WHERE bahan_baku_id=? AND kedaluwarsa<CURDATE() AND sisa>0 ORDER BY kedaluwarsa,id FOR UPDATE');
-            $select->execute([$id]); $rows=$select->fetchAll(PDO::FETCH_ASSOC);
+            $select=$this->db->prepare('SELECT id,sisa FROM lot_bahan WHERE bahan_baku_id=? AND kedaluwarsa<? AND sisa>0 ORDER BY kedaluwarsa,id FOR UPDATE');
+            $select->execute([$id,date('Y-m-d')]); $rows=$select->fetchAll(PDO::FETCH_ASSOC);
             $qty=0.0; $update=$this->db->prepare('UPDATE lot_bahan SET sisa=0 WHERE id=? AND sisa=?');
             foreach($rows as $lot){
                 $remaining=(float)$lot['sisa'];
@@ -126,7 +168,7 @@ class InventoryModel extends BaseModel {
     string $tanggal,
     string $keterangan = '',
     string $createdBy = 'admin',
-    ?float $hargaTotal = null, ?string $expiry = null): int {
+    ?float $hargaTotal = null, ?string $expiry = null,bool $updateMinimum=false,?float $minimum=null): int {
         $this->db->beginTransaction();
         try {
             $id = $this->insertPurchase($bahanId,
@@ -135,6 +177,7 @@ class InventoryModel extends BaseModel {
             $keterangan,
             $createdBy,
             $hargaTotal,$expiry);
+            if($updateMinimum) $this->writeMinimum($bahanId,$minimum);
             $this->db->commit();
             return $id;
         } catch (Throwable $e) {
@@ -147,13 +190,14 @@ class InventoryModel extends BaseModel {
     public function createBahan(array $d, string $createdBy = 'admin'): int {
         $this->db->beginTransaction();
         try {
-            $q = $this->db->prepare('INSERT INTO bahan_baku(kode_produk,nama_bahan,tanggal_kadaluarsa,stok,satuan,harga) VALUES(?,?,?,0,?,?)');
+            $q = $this->db->prepare('INSERT INTO bahan_baku(kode_produk,nama_bahan,tanggal_kadaluarsa,stok,satuan,harga,stok_minimum) VALUES(?,?,?,0,?,?,?)');
             $q->execute([
                 'BB-'.strtoupper(bin2hex(random_bytes(12))),
                 trim((string)$d['nama_bahan']),
                 $d['tanggal_kadaluarsa']??null,
                 (string)$d['satuan'],
                 0.0,
+                $d['stok_minimum']??null,
             ]);
             $id = (int)$this->db->lastInsertId();
             $stok = max(0, (float)$d['stok']);

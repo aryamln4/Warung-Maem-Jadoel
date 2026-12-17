@@ -92,20 +92,41 @@ final class StoreLocationRules {
         }
 
         $path=ltrim($path,'/');
+        $path=preg_replace('~^(?:\./)+~', '', $path) ?? $path;
+        if (str_starts_with($path,'public_html/')) $path=substr($path,12);
         if (str_starts_with($path,'public/')) $path=substr($path,7);
         if (str_starts_with($path,'uploads/')) $path='assets/'.$path;
         elseif (str_starts_with($path,'images/')) $path='assets/'.$path;
         elseif (str_starts_with($path,'menu/')) $path='assets/uploads/'.$path;
+        elseif (str_starts_with($path,'blog/')) $path='assets/uploads/'.$path;
         elseif (str_starts_with($path,'store/')) $path='assets/images/'.$path;
+        elseif (str_starts_with($path,'payment/')) $path='assets/images/'.$path;
+
+        // Sebagian data lama hanya menyimpan nama file tanpa folder. Cari nama
+        // tersebut hanya pada direktori gambar yang memang diizinkan aplikasi.
+        if (!str_contains($path,'/') && preg_match('/^[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif)$/iD', $path) && defined('BASE_PATH')) {
+            foreach (['assets/uploads/menu','assets/uploads/blog','assets/images/store','assets/images/payment'] as $folder) {
+                $candidate=$folder.'/'.$path;
+                if (is_file(BASE_PATH.'/public/'.$candidate)) { $path=$candidate; break; }
+            }
+        }
 
         if (str_contains($path,'..') || preg_match('/[\\x00-\\x20\\x7f]/', $path)) return '';
-        $allowed='~^assets/(?:uploads/(?:menu|blog)/|images/(?:store|payment)/)[A-Za-z0-9._-]+\\.(?:jpe?g|png|webp|gif)$~iD';
+        $allowed='~^assets/(?:uploads/(?:menu|blog)/|images/(?:store|payment)/)[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif)$~iD';
         return preg_match($allowed,$path)?$path:'';
     }
 
     public static function imageUrl($value): string {
         $path=self::normalizedImagePath($value);
         if ($path==='') return '';
+
+        // Jangan kirim URL gambar yang file fisiknya sudah hilang dari hosting.
+        // Dengan begitu katalog dapat menampilkan placeholder kategori, bukan ikon gambar rusak.
+        if (defined('BASE_PATH')) {
+            $absolutePath = BASE_PATH.'/public/'.$path;
+            if (!is_file($absolutePath) || !is_readable($absolutePath)) return '';
+        }
+
         $segments=explode('/',$path);
         $encoded=implode('/',array_map('rawurlencode',$segments));
         return (defined('APP_URL')?rtrim(APP_URL,'/'):'').'/'.$encoded;
@@ -113,7 +134,7 @@ final class StoreLocationRules {
 
     public static function photo(array $store): string {
         $path=self::normalizedImagePath($store['foto_toko']??'');
-        return preg_match('~^assets/images/store/[a-f0-9]{32}\\.(jpg|png|webp)$~iD',$path)?$path:'';
+        return preg_match('~^assets/images/store/[A-Za-z0-9._-]+\\.(?:jpe?g|png|webp)$~iD',$path)?$path:'';
     }
     public static function shippingDiscount(float $fee, float $cap): float { return round($cap>0?min($fee,$cap):$fee,2); }
 }

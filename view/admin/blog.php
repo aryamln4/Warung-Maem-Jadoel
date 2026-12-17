@@ -30,13 +30,14 @@ $defaultPublishDate = date('Y-m-d');
               'isi' => (string)$post['isi'],
               'tanggal_publikasi' => (string)$post['tanggal_publikasi'],
               'gambar' => (string)($post['gambar'] ?? ''),
+              'gambar_url' => StoreLocationRules::imageUrl($post['gambar'] ?? ''),
           ];
         ?>
           <tr>
             <td>
               <div class="admin-blog-article-cell">
-                <?php if (!empty($post['gambar'])): ?>
-                  <img src="<?=APP_URL.'/'.e($post['gambar'])?>" alt="" loading="lazy">
+                <?php if ($blogPhotoUrl = StoreLocationRules::imageUrl($post['gambar'] ?? '')): ?>
+                  <img src="<?=e($blogPhotoUrl)?>" alt="" loading="lazy">
                 <?php else: ?>
                   <span class="admin-blog-thumb-placeholder"><?=icon('newspaper')?></span>
                 <?php endif; ?>
@@ -173,7 +174,7 @@ document.addEventListener('DOMContentLoaded', function () {
       title.textContent = 'Edit Blog';
       description.textContent = 'Perbarui informasi artikel. Gambar lama tetap digunakan jika tidak memilih gambar baru.';
       submit.textContent = 'Simpan Perubahan';
-      if (post.gambar) showPreview(<?=json_encode(APP_URL.'/')?> + post.gambar, 'Gambar saat ini');
+      if (post.gambar_url) showPreview(post.gambar_url, 'Gambar saat ini');
       WMJ.modal.open(modal);
     });
   });

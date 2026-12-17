@@ -10,7 +10,7 @@ class AdditionalController extends AdminBaseController {
     }
     public function wishlist(): void {
         $id=$this->customer(); $db=Database::connection();
-        $q=$db->prepare('SELECT m.*,w.menu_id,COALESCE(s.jumlah_stok,0) stok FROM wishlist w JOIN menu m ON m.id=w.menu_id LEFT JOIN stok_produk s ON s.menu_id=m.id WHERE w.pelanggan_id=? ORDER BY w.created_at DESC'); $q->execute([$id]); $items=$q->fetchAll();
+        $q=$db->prepare('SELECT m.*,w.menu_id,COALESCE(s.jumlah_stok,0) stok FROM wishlist w JOIN menu m ON m.id=w.menu_id LEFT JOIN stok_produk s ON s.menu_id=m.id WHERE w.pelanggan_id=? ORDER BY w.created_at DESC'); $q->execute([$id]); $items=$q->fetchAll(); $limits=(new RecipeModel())->portionLimits(); foreach($items as &$item) $item['stok']=(int)$item['status_aktif']===1?($limits[(int)$item['menu_id']]??0):0; unset($item);
         $toppings=(new MenuModel())->toppingsGrouped();
         require BASE_PATH.'/view/order/wishlist.php';
     }

@@ -113,18 +113,33 @@ class AdminController extends AdminBaseController {
         }, false);
         if (!$hasArchivedColumn) $dashboardDataWarnings[] = 'migrasi arsip bahan belum diterapkan';
         if (!$hasLotTable) $dashboardDataWarnings[] = 'migrasi lot bahan belum diterapkan';
-        $activeMaterialWhere = $hasArchivedColumn ? 'archived_at IS NULL AND ' : '';
-        $outOfStockMaterials = $safeLoad('bahan baku habis', fn() => $db->query("SELECT id,nama_bahan,satuan,stok FROM bahan_baku WHERE {$activeMaterialWhere}stok<=0 ORDER BY nama_bahan LIMIT 5")->fetchAll(PDO::FETCH_ASSOC), []);
-        $outOfStockIngredientCount = (int)$safeLoad('jumlah bahan baku habis', fn() => $db->query("SELECT COUNT(*) FROM bahan_baku WHERE {$activeMaterialWhere}stok<=0")->fetchColumn(), 0);
-        $expiredIngredients = [];
-        $expiredIngredientCount = 0;
-        if ($hasLotTable) {
-            $activeMaterialAliasWhere = $hasArchivedColumn ? 'b.archived_at IS NULL AND ' : '';
-            $expiredIngredients = $safeLoad('bahan kedaluwarsa', fn() => $db->query("SELECT b.id,b.nama_bahan,b.satuan,SUM(l.sisa) AS jumlah_exp FROM bahan_baku b JOIN lot_bahan l ON l.bahan_baku_id=b.id WHERE {$activeMaterialAliasWhere}l.kedaluwarsa<CURDATE() AND l.sisa>0 GROUP BY b.id,b.nama_bahan,b.satuan ORDER BY MIN(l.kedaluwarsa) LIMIT 5")->fetchAll(PDO::FETCH_ASSOC), []);
-            $expiredIngredientCount = (int)$safeLoad('jumlah bahan kedaluwarsa', fn() => $db->query("SELECT COUNT(DISTINCT b.id) FROM bahan_baku b JOIN lot_bahan l ON l.bahan_baku_id=b.id WHERE {$activeMaterialAliasWhere}l.kedaluwarsa<CURDATE() AND l.sisa>0")->fetchColumn(), 0);
+        $outOfStockMaterials=[]; $outOfStockIngredientCount=0;
+        $expiredIngredients=[]; $expiredIngredientCount=0; $lowIngredients=[]; $lowIngredientCount=0;
+        if ($hasLotTable && $hasArchivedColumn) {
+            $materialRows=$safeLoad('saldo lot bahan',function() use ($db) {
+                $q=$db->prepare("SELECT b.id,b.nama_bahan,b.satuan,b.stok_minimum,
+                    COALESCE(SUM(CASE WHEN l.kedaluwarsa IS NULL OR l.kedaluwarsa>=? THEN l.sisa ELSE 0 END),0) usable,
+                    COALESCE(SUM(CASE WHEN l.kedaluwarsa<? THEN l.sisa ELSE 0 END),0) jumlah_exp
+                    FROM bahan_baku b LEFT JOIN lot_bahan l ON l.bahan_baku_id=b.id
+                    WHERE b.archived_at IS NULL GROUP BY b.id,b.nama_bahan,b.satuan,b.stok_minimum ORDER BY b.nama_bahan");
+                $q->execute([date('Y-m-d'),date('Y-m-d')]);
+                return $q->fetchAll(PDO::FETCH_ASSOC);
+            },[]);
+            foreach($materialRows as $material){
+                $usable=(float)$material['usable'];
+                if($usable<=0) $outOfStockMaterials[]=$material;
+                elseif($material['stok_minimum']!==null && $usable<=(float)$material['stok_minimum']) $lowIngredients[]=$material;
+                if((float)$material['jumlah_exp']>0) $expiredIngredients[]=$material;
+            }
+            $outOfStockIngredientCount=count($outOfStockMaterials);
+            $expiredIngredientCount=count($expiredIngredients);
+            $lowIngredientCount=count($lowIngredients);
+            $outOfStockMaterials=array_slice($outOfStockMaterials,0,5);
+            $expiredIngredients=array_slice($expiredIngredients,0,5);
+            $lowIngredients=array_slice($lowIngredients,0,5);
         }
         $lowStockCount = count($lowStockProducts);
-        $attentionCount = $lowStockCount + $outOfStockIngredientCount + $expiredIngredientCount;
+        $attentionCount = $lowStockCount + $outOfStockIngredientCount + $expiredIngredientCount + $lowIngredientCount;
         $topProducts = $safeLoad('produk terlaris', fn() => $finance->topProducts($from, $to), []);
         $openNotif = $safeLoad('notifikasi sistem', fn() => $db->query("SELECT * FROM system_notifications WHERE status='OPEN' ORDER BY id DESC LIMIT 8")->fetchAll(PDO::FETCH_ASSOC), []);
         $pendingDeliveryCount = count($safeLoad('delivery menunggu pemeriksaan', fn() => (new ShippingModel())->pending(), []));

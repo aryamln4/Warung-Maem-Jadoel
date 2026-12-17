@@ -1,0 +1,172 @@
+/* Chat workspace: admin sidebar tetap di layout utama; inbox dan percakapan menjadi dua kolom di area konten. */
+[data-chat-badge][hidden], [data-chat-dot][hidden], [data-chat-inbox] [hidden],
+.wmj-chat-workspace [hidden] { display:none !important; }
+
+.wmj-chat-page { min-width:0; max-width:100%; }
+.wmj-chat-page.ec-page { padding:16px 0; }
+.wmj-chat-page.admin-content { padding:16px !important; }
+.wmj-chat-workspace {
+  display:grid !important;
+  grid-template-columns:minmax(270px, 34%) minmax(0, 1fr) !important;
+  grid-template-rows:minmax(0, 1fr) !important;
+  grid-template-areas:"inbox conversation";
+  gap:0;
+  box-sizing:border-box;
+  width:100%; min-width:0; min-height:0 !important;
+  height:var(--wmj-chat-height, calc(100vh - 125px));
+  max-height:var(--wmj-chat-height, calc(100vh - 125px));
+  border:1px solid var(--c-line); border-radius:16px; overflow:hidden !important;
+  background:#fff;
+}
+.wmj-chat-workspace .wmj-chat-inbox {
+  grid-area:inbox;
+  display:flex; flex-direction:column;
+  min-width:0 !important; min-height:0 !important;
+  height:100% !important; max-height:100% !important;
+  overflow:hidden !important;
+  border-right:1px solid var(--c-line); border-bottom:0; background:#fff;
+}
+.wmj-chat-workspace .wmj-chat-conversation-host {
+  grid-area:conversation;
+  display:flex; flex-direction:column;
+  min-width:0 !important; min-height:0 !important;
+  height:100% !important; max-height:100% !important;
+  overflow:hidden !important;
+  background:var(--c-paper);
+}
+.wmj-chat-workspace .ec-chat-panel {
+  display:flex; flex:1 1 auto; flex-direction:column;
+  min-width:0 !important; min-height:0 !important;
+  width:100%; height:100% !important; max-height:100% !important;
+  overflow:hidden !important; background:var(--c-paper);
+}
+.wmj-chat-inbox-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; }
+.wmj-chat-workspace .ec-chat-inbox-head,
+.wmj-chat-workspace .ec-chat-search,
+.wmj-chat-workspace .ec-chat-sync,
+.wmj-chat-workspace .ec-chat-top,
+.wmj-chat-workspace .ec-chat-context,
+.wmj-chat-workspace .ec-chat-quick,
+.wmj-chat-workspace .ec-chat-form,
+.wmj-chat-workspace .ec-chat-note { flex:0 0 auto; min-width:0; }
+.wmj-chat-workspace .wmj-chat-list,
+.wmj-chat-workspace .ec-chat-scroll {
+  flex:1 1 0 !important; min-height:0 !important; max-height:100%;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  overscroll-behavior:contain; scrollbar-gutter:stable;
+}
+.wmj-chat-workspace .wmj-chat-list { padding:0; }
+.wmj-chat-workspace .ec-chat-item {
+  display:grid; grid-template-columns:44px minmax(0,1fr);
+  grid-template-areas:"thumb copy" "thumb meta";
+  gap:4px 10px; padding:12px 14px; align-items:center;
+  min-width:0; flex:none; text-decoration:none;
+}
+.wmj-chat-workspace .ec-chat-item:hover { background:#faf6ef; }
+.wmj-chat-workspace .ec-chat-item.active { background:#fdf0df; box-shadow:inset 3px 0 0 var(--c-accent); }
+.wmj-chat-workspace .ec-chat-item > .ec-chat-item-thumb { grid-area:thumb; align-self:start; }
+.wmj-chat-workspace .ec-chat-item > .ec-chat-item-copy { grid-area:copy; }
+.wmj-chat-workspace .ec-chat-item-meta {
+  grid-area:meta; display:flex; flex-direction:row; align-items:center;
+  flex-wrap:wrap; justify-content:flex-start; gap:4px 8px;
+  margin:0; min-width:0; text-align:left;
+}
+.wmj-chat-workspace .ec-chat-item-meta .ec-status-chip { max-width:100%; white-space:normal; text-align:left; }
+.wmj-chat-workspace .ec-chat-item-meta small { margin-left:auto; }
+.wmj-chat-workspace .ec-chat-item-meta .ec-chat-unread { margin-left:auto; }
+.wmj-chat-workspace .ec-chat-inbox-head { padding:14px 16px; }
+.wmj-chat-workspace .ec-chat-inbox-head .ec-btn { white-space:nowrap; }
+.wmj-chat-workspace .ec-chat-item-copy { min-width:0; overflow:hidden; }
+.wmj-chat-workspace .ec-chat-item-copy strong { white-space:normal; overflow-wrap:anywhere; }
+.wmj-chat-workspace .ec-chat-top-copy { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:10px; }
+.wmj-chat-workspace .ec-chat-top-copy>div { min-width:0; }
+.wmj-chat-workspace .ec-chat-top-copy strong,
+.wmj-chat-workspace .ec-chat-top-copy small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wmj-chat-workspace .ec-chat-top .ec-status-chip { max-width:40%; white-space:normal; text-align:center; }
+.wmj-chat-workspace .ec-chat-quick { display:flex; flex-wrap:nowrap; overflow-x:auto; padding:6px 12px; scrollbar-width:thin; }
+.wmj-chat-workspace .ec-chat-quick button { white-space:nowrap; flex:none; }
+.wmj-chat-workspace .ec-chat-form { background:#fff; border-top:1px solid var(--c-line); padding:8px 12px; }
+.wmj-chat-workspace .ec-chat-form input[name=isi] { min-width:0; width:0; }
+.wmj-chat-workspace .ec-chat-context { margin:6px 12px 0; }
+.wmj-chat-workspace .ec-chat-note { padding:0 12px 8px; background:#fff; }
+.wmj-chat-workspace .ec-msg { flex-shrink:0; }
+.wmj-chat-workspace .ec-msg-bubble a { color:inherit; text-decoration:underline; overflow-wrap:anywhere; }
+.wmj-chat-workspace .ec-chat-send:disabled { opacity:.55; cursor:wait; }
+.ec-chat-back { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:50%; color:var(--c-ink); font-size:24px; text-decoration:none; flex:none; }
+.ec-chat-back:hover { background:var(--c-paper); }
+.ec-chat-sync { min-height:18px; max-height:54px; overflow:auto; padding:2px 16px; color:var(--c-muted); font-size:.72rem; line-height:1.3; overflow-wrap:anywhere; }
+.wmj-chat-empty-state { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:32px; text-align:center; color:var(--c-muted); background:var(--c-paper); }
+.wmj-chat-empty-state strong { color:var(--c-ink); font-size:1rem; }
+.wmj-chat-empty-state p { max-width:330px; margin:0; font-size:.82rem; line-height:1.6; }
+.wmj-chat-empty-icon { display:grid; place-items:center; width:58px; height:58px; border-radius:50%; background:#fff; color:var(--c-accent); font-size:1.5rem; }
+
+/* Sidebar admin tetap di luar workspace; tidak ada panel yang jatuh ke baris berikut. */
+@media (min-width:1025px) {
+  .wmj-chat-workspace { grid-template-columns:minmax(270px, min(34%, 380px)) minmax(0,1fr) !important; }
+}
+
+/* Tablet dan ponsel memakai pola layar terpisah seperti aplikasi pesan. */
+@media (max-width:1024px) {
+  .wmj-chat-page.admin-content { padding:16px !important; }
+  .wmj-chat-page.ec-page { width:100%; max-width:none; padding:12px; }
+  .wmj-chat-workspace,
+  .wmj-chat-workspace.has-conversation {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-template-rows:minmax(0,1fr) !important;
+    grid-template-areas:"inbox";
+    min-height:0 !important;
+    border-radius:14px;
+    height:var(--wmj-chat-height, calc(100vh - 155px));
+    max-height:var(--wmj-chat-height, calc(100vh - 155px));
+  }
+  .wmj-chat-workspace .wmj-chat-conversation-host { display:none !important; }
+  .wmj-chat-workspace.has-conversation {
+    position:fixed !important; z-index:1500;
+    inset:0 !important; top:var(--chat-top,0px) !important;
+    left:0 !important; right:0 !important; bottom:auto !important;
+    width:100% !important; height:100vh !important; height:var(--chat-vh,100dvh) !important;
+    max-height:none !important; margin:0 !important;
+    border:0 !important; border-radius:0 !important;
+    grid-template-areas:"conversation";
+  }
+  .wmj-chat-workspace.has-conversation .wmj-chat-inbox { display:none !important; }
+  .wmj-chat-workspace.has-conversation .wmj-chat-conversation-host { display:flex !important; }
+  body.chat-conversation-open,
+  body:has(.wmj-chat-workspace.has-conversation) { overflow:hidden !important; }
+  body.chat-conversation-open .ec-header,
+  body.chat-conversation-open .ec-bottom-nav,
+  body.chat-conversation-open .admin-topbar,
+  body:has(.wmj-chat-workspace.has-conversation) .ec-header,
+  body:has(.wmj-chat-workspace.has-conversation) .ec-bottom-nav,
+  body:has(.wmj-chat-workspace.has-conversation) .admin-topbar { visibility:hidden !important; }
+  .wmj-chat-workspace .ec-chat-top { gap:6px; padding:10px 12px; }
+  .wmj-chat-workspace .ec-chat-top .ec-avatar { width:32px; height:32px; flex:none; }
+  .wmj-chat-workspace .ec-chat-context { margin:6px 10px 0; padding:7px 9px; gap:8px; }
+  .wmj-chat-workspace .ec-chat-context .ec-chat-item-thumb { width:30px; height:30px; }
+  .wmj-chat-workspace .ec-chat-context-copy strong { display:none; }
+  .wmj-chat-workspace .ec-chat-note { padding-bottom:max(8px,env(safe-area-inset-bottom)); }
+  .wmj-chat-workspace .ec-chat-context .ec-btn { white-space:nowrap; }
+  .wmj-chat-workspace .ec-chat-scroll { padding:12px 10px; gap:10px; }
+  .wmj-chat-workspace .ec-chat-quick { padding:5px 10px; }
+  .wmj-chat-workspace .ec-chat-form { padding:7px 10px max(10px,env(safe-area-inset-bottom)); gap:8px; }
+  .wmj-chat-workspace .ec-chat-form input[name=isi] { font-size:16px; padding:10px 12px; }
+  .wmj-chat-workspace .ec-msg { max-width:86%; }
+}
+@media (max-height:490px) {
+  .wmj-chat-workspace .ec-chat-context,
+  .wmj-chat-workspace .ec-chat-quick,
+  .wmj-chat-workspace .ec-chat-note { display:none; }
+}
+.wmj-chat-workspace.is-compact .ec-chat-context,
+.wmj-chat-workspace.is-compact .ec-chat-quick,
+.wmj-chat-workspace.is-compact .ec-chat-note { display:none; }
+
+
+/* Hindari overflow pada pesan panjang dan input, tanpa mengubah isi pesan. */
+.wmj-chat-workspace .ec-msg-bubble { max-width:100%; overflow-wrap:anywhere; }
+.wmj-chat-workspace .ec-chat-sync:empty { display:none; }
+.wmj-chat-workspace .wmj-chat-empty-icon .ico { width:28px; height:28px; }
+@media (max-width:1024px) {
+  .wmj-chat-workspace.has-conversation .ec-chat-form { padding-bottom:max(8px,env(safe-area-inset-bottom)); }
+}

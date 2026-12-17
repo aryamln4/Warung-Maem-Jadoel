@@ -119,12 +119,15 @@ class VoucherModel extends BaseModel {
         $this->db->prepare("UPDATE voucher SET status_aktif=0 WHERE id=?")->execute([$id]);
     }
     public function activePromo(): ?array {
-        $s = $this->db->query("SELECT * FROM voucher WHERE status_aktif=1 AND (tanggal_mulai IS NULL OR tanggal_mulai<=CURDATE()) AND (tanggal_selesai IS NULL OR tanggal_selesai>=CURDATE()) ORDER BY id DESC LIMIT 1");
+        $s = $this->db->prepare("SELECT * FROM voucher WHERE status_aktif=1 AND (tanggal_mulai IS NULL OR tanggal_mulai<=?) AND (tanggal_selesai IS NULL OR tanggal_selesai>=?) ORDER BY id DESC LIMIT 1");
+        $s->execute([date('Y-m-d'),date('Y-m-d')]);
         return $s->fetch() ?: null;
     }
     /** Daftar voucher yang sedang berlaku untuk etalase landing page. */
     public function activeList(int $limit = 6): array {
         $limit = max(1, min(12, $limit));
-        return $this->db->query("SELECT * FROM voucher WHERE status_aktif=1 AND (tanggal_mulai IS NULL OR tanggal_mulai<=CURDATE()) AND (tanggal_selesai IS NULL OR tanggal_selesai>=CURDATE()) ORDER BY id DESC LIMIT {$limit}")->fetchAll();
+        $s=$this->db->prepare("SELECT * FROM voucher WHERE status_aktif=1 AND (tanggal_mulai IS NULL OR tanggal_mulai<=?) AND (tanggal_selesai IS NULL OR tanggal_selesai>=?) ORDER BY id DESC LIMIT {$limit}");
+        $s->execute([date('Y-m-d'),date('Y-m-d')]);
+        return $s->fetchAll();
     }
 }

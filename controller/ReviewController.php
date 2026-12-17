@@ -98,6 +98,28 @@ $s=$this->db->prepare('UPDATE ulasan_pelanggan SET status_ulasan=?,updated_at=NO
         redirect(APP_URL.'/index.php?r=admin/customers&tab=ulasan');
     }
     public function publicList(): array {
-        return $this->db->query("SELECT u.rating,u.komentar,u.created_at,COALESCE(NULLIF(TRIM(p.nama),''),NULLIF(TRIM(p.username),''),'Pelanggan') AS nama FROM ulasan_pelanggan u JOIN pelanggan p ON p.id=u.pelanggan_id WHERE u.status_ulasan='DITAMPILKAN' ORDER BY u.created_at DESC LIMIT 6")->fetchAll();
+        return $this->db->query("SELECT u.rating,u.komentar,u.created_at,COALESCE(NULLIF(TRIM(p.nama),''),NULLIF(TRIM(p.username),''),'Pelanggan') AS nama FROM ulasan_pelanggan u JOIN pelanggan p ON p.id=u.pelanggan_id WHERE u.status_ulasan='DITAMPILKAN' ORDER BY u.created_at DESC, u.id DESC LIMIT 6")->fetchAll();
+    }
+
+    public function publicPage(): void {
+        $perPage = 12;
+        $stats = $this->db->query("SELECT COUNT(*) AS jumlah, COALESCE(AVG(rating),0) AS rata FROM ulasan_pelanggan WHERE status_ulasan='DITAMPILKAN'")->fetch() ?: ['jumlah'=>0,'rata'=>0];
+        $totalReviews = (int)($stats['jumlah'] ?? 0);
+        $totalPages = max(1, (int)ceil($totalReviews / $perPage));
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $stmt = $this->db->query("SELECT u.rating, u.komentar, u.created_at,
+            COALESCE(NULLIF(TRIM(p.nama),''), NULLIF(TRIM(p.username),''), 'Pelanggan') AS nama
+            FROM ulasan_pelanggan u
+            JOIN pelanggan p ON p.id=u.pelanggan_id
+            WHERE u.status_ulasan='DITAMPILKAN'
+            ORDER BY u.created_at DESC, u.id DESC
+            LIMIT {$perPage} OFFSET {$offset}");
+        $reviews = $stmt->fetchAll();
+        $averageRating = (float)($stats['rata'] ?? 0);
+        $title = 'Ulasan Pelanggan';
+        require BASE_PATH.'/view/review/public.php';
     }
 }

@@ -6,8 +6,8 @@ $columns = [
     ['Pesanan Masuk', $ordersIn, 'order-in'],
     ['Pesanan Diterima', $ordersAccepted, 'order-accepted'],
     ['Sedang Diproses', $ordersProcess, 'order-process'],
-    // Kolom tahap selesai sengaja tidak memuat riwayat. Pesanan yang selesai langsung keluar dari papan.
-    ['Pesanan Selesai', [], 'order-done'],
+    // Kolom terakhir menampung pesanan yang sudah siap dan menunggu konfirmasi akhir.
+    ['Pesanan Selesai', $ordersDone, 'order-done'],
 ];
 $storeAddress = trim((string)($storeSettings['alamat'] ?? ''));
 ?>
@@ -16,7 +16,7 @@ $storeAddress = trim((string)($storeSettings['alamat'] ?? ''));
   <?php if ($msg = flash('error')): ?><div class="alert alert-danger"><?=e($msg)?></div><?php endif; ?>
 
   <div class="orders-board-intro">
-    <div class="orders-board-note"><strong>Delivery</strong><span>Cek rute → tetapkan ongkir → verifikasi QRIS.</span></div>
+    <div class="orders-board-note"><strong>Alur pesanan</strong><span>Terima → Proses → Pesanan Siap → konfirmasi Pesanan Selesai. Untuk Delivery, tandai dikirim sebelum konfirmasi akhir.</span></div>
   </div>
 
 
@@ -26,7 +26,7 @@ $storeAddress = trim((string)($storeSettings['alamat'] ?? ''));
         <header><h2><?=e($heading)?></h2><b><?=count($list)?></b></header>
         <?php if (!$list): ?>
           <div class="orders-empty <?=$tone === 'order-done' ? 'orders-done-empty' : ''?>">
-            <?php if ($tone === 'order-done'): ?>Pesanan yang ditandai selesai langsung keluar dari papan. Riwayat status tersimpan di chat pelanggan.<?php else: ?>Belum ada pesanan.<?php endif; ?>
+            <?php if ($tone === 'order-done'): ?>Belum ada pesanan siap yang menunggu konfirmasi akhir.<?php else: ?>Belum ada pesanan.<?php endif; ?>
           </div>
         <?php endif; ?>
 
@@ -123,24 +123,15 @@ $storeAddress = trim((string)($storeSettings['alamat'] ?? ''));
             <?php endif; ?>
 
             <?php if ($tone === 'order-process' && $o['status_pesanan'] === 'DIPROSES'):
-              $nextStatus = $isDelivery ? 'SIAP_DIANTAR' : ($isTakeaway ? 'SIAP_DIAMBIL' : 'SELESAI');
-              $buttonLabel = $isDelivery ? 'Pesanan Siap Diantar' : ($isTakeaway ? 'Pesanan Siap Diambil' : 'Pesanan Selesai');
-              $confirmText = !$isDelivery && !$isTakeaway;
+              $nextStatus = $isDelivery ? 'SIAP_DIANTAR' : ($isTakeaway ? 'SIAP_DIAMBIL' : 'SIAP_DISAJIKAN');
             ?>
-              <form method="post" action="<?=APP_URL?>/index.php?r=admin/status" class="mt-2" <?=$confirmText ? "onsubmit=\"return confirm('Pesanan Dine-in siap disajikan dan langsung selesai?')\"" : ''?>>
+              <form method="post" action="<?=APP_URL?>/index.php?r=admin/status" class="mt-2" onsubmit="return confirm('Pesanan sudah siap dan akan dipindahkan ke kolom Pesanan Selesai?')">
                 <?=csrf_field()?> <input type="hidden" name="id" value="<?=(int)$o['id']?>"><input type="hidden" name="status" value="<?=$nextStatus?>">
-                <button class="btn btn-sm btn-secondary-soft w-100" type="submit"><?=$buttonLabel?></button>
+                <button class="btn btn-sm btn-secondary-soft w-100" type="submit">Pesanan Siap</button>
               </form>
             <?php endif; ?>
 
-            <?php if ($tone === 'order-process' && !$isDelivery && !$isTakeaway && in_array($o['status_pesanan'], ['SIAP_DISAJIKAN', 'DISAJIKAN'], true)): ?>
-              <form method="post" action="<?=APP_URL?>/index.php?r=admin/status" class="mt-2" onsubmit="return confirm('Selesaikan pesanan Dine-in ini?')">
-                <?=csrf_field()?> <input type="hidden" name="id" value="<?=(int)$o['id']?>"><input type="hidden" name="status" value="SELESAI">
-                <button class="btn btn-sm btn-success w-100" type="submit">Pesanan Selesai</button>
-              </form>
-            <?php endif; ?>
-
-            <?php if ($tone === 'order-process' && $isDelivery && $o['status_pesanan'] === 'SIAP_DIANTAR'): ?>
+            <?php if ($tone === 'order-done' && $isDelivery && in_array($o['status_pesanan'], ['SIAP_DIANTAR', 'DIKEMAS'], true)): ?>
               <details class="order-board-courier">
                 <summary><?=icon('truck')?> Tandai Dikirim</summary>
                 <form method="post" action="<?=APP_URL?>/index.php?r=admin/set-courier">
@@ -150,16 +141,24 @@ $storeAddress = trim((string)($storeSettings['alamat'] ?? ''));
                   <button class="btn btn-sm btn-dark" type="submit">Tandai Dikirim</button>
                 </form>
               </details>
+              <small class="text-muted d-block mt-2">Konfirmasi selesai setelah pesanan diterima pelanggan.</small>
             <?php endif; ?>
 
-            <?php if ($tone === 'order-process' && in_array($o['status_pesanan'], ['SIAP_DIAMBIL', 'SIAP_DISAJIKAN', 'DISAJIKAN', 'DIKIRIM', 'SEDANG_DIANTAR'], true)): ?>
-              <form method="post" action="<?=APP_URL?>/index.php?r=admin/status" class="mt-2" onsubmit="return confirm('Tandai pesanan ini selesai?')">
+            <?php
+              $canFinalize = $isDelivery
+                ? in_array($o['status_pesanan'], ['DIKIRIM', 'SEDANG_DIANTAR'], true)
+                : ($isTakeaway
+                    ? in_array($o['status_pesanan'], ['SIAP_DIAMBIL', 'DIKEMAS', 'SEDANG_DIANTAR'], true)
+                    : in_array($o['status_pesanan'], ['SIAP_DISAJIKAN', 'DISAJIKAN', 'DIKEMAS', 'SEDANG_DIANTAR'], true));
+            ?>
+            <?php if ($tone === 'order-done' && $canFinalize): ?>
+              <form method="post" action="<?=APP_URL?>/index.php?r=admin/status" class="mt-2" onsubmit="return confirm('Konfirmasi pesanan ini benar-benar sudah selesai? Pesanan akan dikeluarkan dari daftar aktif.')">
                 <?=csrf_field()?> <input type="hidden" name="id" value="<?=(int)$o['id']?>"><input type="hidden" name="status" value="SELESAI">
                 <button class="btn btn-sm btn-success w-100" type="submit">Pesanan Selesai</button>
               </form>
             <?php endif; ?>
 
-            <a class="order-board-chat" href="<?=APP_URL?>/index.php?r=chat/thread&order=<?=(int)$o['id']?>"><?=icon('chat')?> Chat pesanan</a>
+            <a class="order-board-chat" href="<?=APP_URL?>/index.php?r=admin/chat-thread&order=<?=(int)$o['id']?>"><?=icon('chat')?> Chat pesanan</a>
           </article>
         <?php endforeach; ?>
       </section>

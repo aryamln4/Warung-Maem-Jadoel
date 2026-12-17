@@ -36,6 +36,10 @@ class AdminProductController extends AdminBaseController {
             $recipeModel=new RecipeModel();
             $recipeSummary=$recipeModel->summary();
             $ingredients=$recipeModel->ingredients();
+            $bahanAktifUntukForm=$ingredients;
+            $targets=array_column($recipeSummary,'stok','id');
+            $profiles=$recipeModel->diagnostics($targets);
+            usort($recipeSummary,static fn($a,$b)=>((int)$b['status_aktif']<=>(int)$a['status_aktif'])?:((int)($profiles[$b['id']]['warning']??true)<=>(int)($profiles[$a['id']]['warning']??true))?:strcmp($a['nama_produk'],$b['nama_produk']));
             $recipeMenuId=(int)($_GET['resep']??0);
             $recipeRows=$recipeMenuId?$recipeModel->forMenu($recipeMenuId):[];
             $recipeMenu=$recipeMenuId?(new MenuModel())->byId($recipeMenuId):null;
@@ -44,40 +48,45 @@ class AdminProductController extends AdminBaseController {
             $vouchers=$voucherModel->all();
             $editVoucher=!empty($_GET['edit_voucher'])?$voucherModel->find((int)$_GET['edit_voucher']):null;
         } elseif ($adminPanel==='stok') {
-            $items=(new InventoryModel())->all();
+            $inventory=new InventoryModel();
+            $items=$inventory->all();
+            $bahanAktifUntukForm=array_values(array_filter($inventory->ingredientStocks(),static fn($b)=>empty($b['archived_at'])));
+            $targets=[];foreach($items as $i)$targets[(int)$i['menu_id']]=(int)($i['stok_acuan']??$i['jumlah_stok']);
+            $profiles=(new RecipeModel())->diagnostics($targets);
             $criticalCount=0;
-            foreach($items as $i) if((int)$i['jumlah_stok'] <= (int)$i['stok_minimum']) $criticalCount++;
+            foreach($items as &$i) {
+                $p=$profiles[(int)$i['menu_id']]??null;
+                $i['orderable']=(int)$i['status_aktif']===1?($p['capacity']??0):0;
+                $i['critical']=(int)$i['status_aktif']===1&&($i['orderable']<=(int)$i['stok_minimum']||($p['warning']??true));
+                if($i['critical'])$criticalCount++;
+            }
+            unset($i);
+            usort($items,static fn($a,$b)=>($b['critical']<=>$a['critical'])?:((int)$b['status_aktif']<=>(int)$a['status_aktif'])?:($a['orderable']<=>$b['orderable'])?:strcasecmp($a['nama_produk'],$b['nama_produk']));
         } elseif ($adminPanel==='bonus') {
             $rewardSettings = (new RewardModel())->settings();
             $rewardMenus = array_values(array_filter((new MenuModel())->allForAdmin(), static fn($m) => (int)$m['status_aktif'] === 1));
         } elseif ($adminPanel==='bahan') {
             $inventory=new InventoryModel();
-            $db=Database::connection();
-            $bahan=$db->query("SELECT b.*,(SELECT COUNT(*) FROM resep_produk r WHERE r.bahan_baku_id=b.id) AS recipe_count FROM bahan_baku b ORDER BY b.nama_bahan,b.id")->fetchAll(PDO::FETCH_ASSOC);
-            $lots=(new LotModel())->all();
-            $lotSummary=[];
-            foreach ($lots as $lot) {
-                $id=(int)$lot['bahan_baku_id'];
-                $expired=!empty($lot['kedaluwarsa']) && $lot['kedaluwarsa']<date('Y-m-d');
-                $key=$expired?'expired':'usable';
-                $lotSummary[$id][$key]=($lotSummary[$id][$key]??0)+(float)$lot['sisa'];
-                if (!$expired && !empty($lot['kedaluwarsa']) && !isset($lotSummary[$id]['next'])) $lotSummary[$id]['next']=$lot['kedaluwarsa'];
-            }
+            $bahan=$inventory->ingredientStocks();
             $lists=['aktif'=>[],'habis'=>[],'exp'=>[],'arsip'=>[]];
             foreach ($bahan as &$b) {
-                $ls=$lotSummary[(int)$b['id']]??[];
-                $b['usable']=round((float)($ls['usable']??0),3);
-                $b['expired']=round((float)($ls['expired']??0),3);
-                $b['next_expiry']=$ls['next']??null;
                 if (!empty($b['archived_at'])) {
                     $lists['arsip'][]=$b;
                 } else {
                     if ($b['expired']>0) $lists['exp'][]=$b;
                     if ($b['usable']>0) $lists['aktif'][]=$b;
-                    elseif ($b['expired']<=0) $lists['habis'][]=$b;
+                    else $lists['habis'][]=$b;
                 }
             }
             unset($b);
+            // Prioritas: ketidaksesuaian saldo, stok menipis, kemudian EXP terdekat.
+            usort($lists['aktif'],static function($a,$b) {
+                return ($b['balance_mismatch']<=>$a['balance_mismatch'])
+                    ?: ($b['is_low']<=>$a['is_low'])
+                    ?: (($a['next_expiry']??'9999-12-31')<=>($b['next_expiry']??'9999-12-31'))
+                    ?: strcasecmp($a['nama_bahan'],$b['nama_bahan']);
+            });
+            $lowCount=count(array_filter($lists['aktif'],static fn($r)=>$r['is_low']));
             $bahanView=(string)($_GET['bahan_view']??'aktif');
             if(!isset($lists[$bahanView]) && $bahanView!=='riwayat') $bahanView='aktif';
             $bahanPage=max(1,(int)($_GET['page']??1));
@@ -336,6 +345,7 @@ class AdminProductController extends AdminBaseController {
             (new InventoryModel())->createBahan([
                 'initial_mode'=>$mode,'nama_bahan'=>$nama,'satuan'=>$unit,
                 'stok'=>$stok,'tanggal_kadaluarsa'=>$expiry,'harga_total'=>$total,
+                'stok_minimum'=>($_POST['stok_minimum']??'')===''?null:AdminFormRules::decimal($_POST['stok_minimum'],9,3),
             ], (string)($_SESSION['username']??'admin'));
             flash('success','Bahan baku berhasil ditambahkan.');
         } catch(Throwable $e) {
@@ -368,34 +378,43 @@ class AdminProductController extends AdminBaseController {
         verify_csrf();
         $this->ensureInventoryTables();
         $bahanId=(int)($_POST['bahan_baku_id']??0);
-        $jumlah=is_numeric($_POST['jumlah']??null)?(float)$_POST['jumlah']:0;
         $tanggal=(string)($_POST['tanggal']??date('Y-m-d'));
         $keterangan=trim((string)($_POST['keterangan']??''));
-        if($bahanId<1||$jumlah<=0||!is_finite($jumlah)){
-            flash('error',
-            'Pilih bahan dan isi jumlah pembelian lebih dari nol.');
-            redirect(APP_URL.'/index.php?r=admin/menu&tab=bahan');
-        }
+        $returnTab=(string)($_POST['return_tab']??'bahan');
+        if(!in_array($returnTab,['bahan','stok','resep'],true))$returnTab='bahan';
         try{
-            $jumlah=AdminFormRules::decimal($_POST['jumlah']??'',9,3,true);
-            $keterangan=AdminFormRules::text($keterangan,180);
             $inventory=new InventoryModel();
             $mode=(string)($_POST['mode']??'purchase');
+            if ($bahanId<1) throw new RuntimeException('Pilih bahan baku.');
+            $updateMinimum=$mode==='minimum'||!empty($_POST['apply_minimum']);
+            $minimum=null;
+            if ($updateMinimum) {
+                if (!array_key_exists('stok_minimum',$_POST)) throw new RuntimeException('Isi batas minimum atau kosongkan untuk menonaktifkan.');
+                $minimum=$_POST['stok_minimum']===''?null:AdminFormRules::decimal($_POST['stok_minimum'],9,3);
+            }
+            if ($mode==='minimum') {
+                $inventory->setBahanMinimum($bahanId,$minimum);
+                flash('success','Batas minimum disimpan tanpa mengubah saldo stok atau keuangan.');
+                redirect(APP_URL.'/index.php?r=admin/menu&tab='.$returnTab);
+            }
+            $jumlah=AdminFormRules::decimal($_POST['jumlah']??'',9,3,true);
+            $keterangan=AdminFormRules::text($keterangan,180);
             if($mode==='purchase'){
                 $total=AdminFormRules::decimal($_POST['harga_total']??'',10,2);
                 $date=DateTimeImmutable::createFromFormat('!Y-m-d',$tanggal);
                 if(!$date || $date->format('Y-m-d')!==$tanggal) throw new RuntimeException('Tanggal pembelian tidak valid.');
-                $id=$inventory->recordPurchase($bahanId,$jumlah,$tanggal,$keterangan,(string)($_SESSION['username']??'admin'),$total,AdminFormRules::date($_POST['lot_expiry']??null));
+                $id=$inventory->recordPurchase($bahanId,$jumlah,$tanggal,$keterangan,(string)($_SESSION['username']??'admin'),$total,AdminFormRules::date($_POST['lot_expiry']??null),$updateMinimum,$minimum);
                 flash('success','Pembelian #'.$id.' tercatat; stok dan pengeluaran diperbarui.');
             } elseif(in_array($mode,['add','subtract','discard'],true)) {
-                $inventory->adjustBahan($bahanId,$jumlah,$mode,$keterangan,AdminFormRules::date($_POST['lot_expiry']??null));
+                $inventory->adjustBahan($bahanId,$jumlah,$mode,$keterangan,AdminFormRules::date($_POST['lot_expiry']??null),$updateMinimum,$minimum);
                 flash('success','Stok bahan diperbarui tanpa mencatat pengeluaran.');
             } else throw new RuntimeException('Jenis perubahan stok tidak valid.');
+            if($updateMinimum) flash('success','Stok dan batas minimum bahan berhasil disimpan.');
         } catch(Throwable $e){
             flash('error',
             'Perubahan stok gagal: '.$e->getMessage());
         }
-        redirect(APP_URL.'/index.php?r=admin/menu&tab=bahan');
+        redirect(APP_URL.'/index.php?r=admin/menu&tab='.$returnTab);
     }
     public function cancelPurchase(): void {
         $this->guard();
@@ -445,10 +464,10 @@ class AdminProductController extends AdminBaseController {
             $amount=filter_var($_POST['amount']??null,FILTER_VALIDATE_INT);
             $minimum=filter_var($_POST['minimum']??null,FILTER_VALIDATE_INT);
             $mode=(string)($_POST['mode']??'');
-            if(!$id || $amount===false || $minimum===false || $minimum<0 || $amount<0 || !in_array($mode,['MASUK','KELUAR','MINIMUM'],true) || ($mode!=='MINIMUM' && $amount===0)) throw new RuntimeException('Data perubahan stok tidak valid.');
+            if(!$id || $amount===false || $minimum===false || $minimum<0 || $amount<0 || !in_array($mode,['MASUK','KELUAR','MINIMUM','REFERENCE'],true) || (in_array($mode,['MASUK','KELUAR'],true) && $amount===0)) throw new RuntimeException('Data perubahan stok tidak valid.');
             (new InventoryModel())->adjustProduct($id,$amount,$mode,$minimum,trim((string)($_POST['note']??'')));
             flash('success',
-            'Stok produk berhasil disimpan.');
+            'Acuan dan batas minimum produk berhasil disimpan.');
         } catch(Throwable $e){
             flash('error',
             $e->getMessage());

@@ -8,6 +8,8 @@ $statusCounts = $statusCounts ?? ['masuk'=>0,'diterima'=>0,'proses'=>0,'siap'=>0
 $lowStockProducts = $lowStockProducts ?? [];
 $outOfStockMaterials = $outOfStockMaterials ?? [];
 $expiredIngredients = $expiredIngredients ?? [];
+$lowIngredients = $lowIngredients ?? [];
+$lowIngredientCount = (int)($lowIngredientCount ?? 0);
 $topProducts = $topProducts ?? [];
 $openNotif = $openNotif ?? [];
 $dashboardDataWarnings = $dashboardDataWarnings ?? [];
@@ -55,7 +57,7 @@ $runningCount = (int)$statusCounts['diterima'] + (int)$statusCounts['proses'] + 
     <article class="wmj-dashboard-kpi kpi-stock<?= $attentionCount > 0 ? ' is-alert' : '' ?>">
       <div class="wmj-dashboard-kpi-head"><span class="wmj-dashboard-kpi-icon"><?=icon('alert-circle')?></span><span>Stok Perlu Perhatian</span></div>
       <strong><?=number_format($attentionCount)?></strong>
-      <small><?=$lowStockCount?> produk menipis · <?=$outOfStockIngredientCount?> bahan habis · <?=$expiredIngredientCount?> bahan EXP</small>
+      <small><?=$lowStockCount?> produk menipis · <?=$lowIngredientCount?> bahan menipis · <?=$outOfStockIngredientCount?> bahan habis · <?=$expiredIngredientCount?> bahan EXP</small>
     </article>
   </section>
 
@@ -129,10 +131,15 @@ $runningCount = (int)$statusCounts['diterima'] + (int)$statusCounts['proses'] + 
   <div class="wmj-dashboard-lower-grid">
     <section class="wmj-dashboard-panel wmj-dashboard-stock">
       <div class="wmj-dashboard-section-head"><div><span class="eyebrow">PERSEDIAAN</span><h2>Stok Perlu Perhatian</h2></div><a href="<?=APP_URL?>/index.php?r=admin/menu&amp;tab=bahan">Lihat stok</a></div>
-      <?php if (!$lowStockProducts && !$outOfStockMaterials && !$expiredIngredients): ?><div class="wmj-dashboard-empty"><?=icon('check-circle')?> Tidak ada peringatan stok saat ini.</div><?php endif; ?>
+      <?php if (!$lowStockProducts && !$outOfStockMaterials && !$expiredIngredients && !$lowIngredients): ?><div class="wmj-dashboard-empty"><?=icon('check-circle')?> Tidak ada peringatan stok saat ini.</div><?php endif; ?>
       <?php if ($lowStockProducts): ?>
         <div class="wmj-dashboard-alert-group"><strong>Stok produk menipis</strong>
-          <?php foreach (array_slice($lowStockProducts, 0, 5) as $product): ?><div><span><?=e($product['nama_produk'] ?? 'Produk')?></span><b><?=number_format((float)($product['jumlah_stok'] ?? 0), 0, ',', '.')?> tersisa</b></div><?php endforeach; ?>
+          <?php foreach (array_slice($lowStockProducts, 0, 5) as $product): ?><div><span><?=e($product['nama_produk'] ?? 'Produk')?><?php if(!empty($product['stock_reason'])): ?><small class="d-block"><?=e($product['stock_reason'])?></small><?php endif; ?></span><b><?=number_format((float)($product['orderable'] ?? $product['jumlah_stok'] ?? 0), 0, ',', '.')?> porsi siap dipesan</b></div><?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+      <?php if ($lowIngredients): ?>
+        <div class="wmj-dashboard-alert-group"><strong>Bahan baku menipis</strong>
+          <?php foreach($lowIngredients as $material): ?><div><span><?=e($material['nama_bahan'])?></span><b><?=e(rtrim(rtrim(number_format((float)$material['usable'],3,',','.'),'0'),','))?> <?=e($material['satuan'])?></b></div><?php endforeach; ?>
         </div>
       <?php endif; ?>
       <?php if ($outOfStockMaterials): ?>
