@@ -32,7 +32,10 @@ class TopSellerPDO extends PDO {
 
 class TopSellerMenuModel extends MenuModel {
     public function __construct(PDO $db) { $this->db = $db; }
+<<<<<<< HEAD
     protected function ingredientLimits(): array { return [7=>8,3=>8,9=>8]; }
+=======
+>>>>>>> 01e450680330031312bf446accb83fecf92c944b
 }
 
 $db = new TopSellerPDO();

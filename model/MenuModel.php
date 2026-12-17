@@ -146,7 +146,11 @@ class MenuModel extends BaseModel {
         $sql = "SELECT
                     m.*,
                     k.nama AS kategori,
+<<<<<<< HEAD
                     COALESCE(s.stok_acuan,s.jumlah_stok,0) AS stok,
+=======
+                    COALESCE(s.jumlah_stok, 0) AS stok,
+>>>>>>> 01e450680330031312bf446accb83fecf92c944b
                     sales.total_terjual,
                     sales.jumlah_transaksi
                 FROM (
@@ -171,6 +175,7 @@ class MenuModel extends BaseModel {
                          m.id ASC
                 LIMIT 3";
 
+<<<<<<< HEAD
         return $this->applyIngredientLimits($this->db->query($sql)->fetchAll());
     }
 
@@ -184,5 +189,8 @@ class MenuModel extends BaseModel {
         }
         unset($row);
         return $rows;
+=======
+        return $this->db->query($sql)->fetchAll();
+>>>>>>> 01e450680330031312bf446accb83fecf92c944b
     }
 }

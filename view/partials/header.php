@@ -116,6 +116,7 @@ $adminGroupIsActive = static function (array $item) use ($adminItemIsActive): bo
 <?php if ($hasPublicFooter): ?>
 <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/landing-reference.css?v=<?= asset_version('assets/css/landing-reference.css') ?>">
 <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/brand-info-pages.css?v=<?= asset_version('assets/css/brand-info-pages.css') ?>">
+<<<<<<< HEAD
 <?php endif; ?>
 <?php if ($isAdminArea || ($isCustomerArea && !empty($_SESSION['customer_id']))): ?>
 <link rel="stylesheet" href="<?=APP_URL?>/assets/css/stock-integration.css?v=<?=asset_version('assets/css/stock-integration.css')?>">
@@ -131,6 +132,8 @@ document.addEventListener('DOMContentLoaded', function () {
 <link rel="stylesheet" href="<?=APP_URL?>/assets/css/chat-live.css?v=<?=asset_version('assets/css/chat-live.css')?>">
 <script defer src="<?=APP_URL?>/assets/js/chat-live.js?v=<?=asset_version('assets/js/chat-live.js')?>"></script>
 <?php endif; ?>
+=======
+>>>>>>> 01e450680330031312bf446accb83fecf92c944b
 <?php endif; ?>
 </head>
 <body class="<?= $isAdminArea ? 'admin-layout-body' : ($isCustomerArea ? 'customer-layout-body' : 'public-layout-body') ?><?= $isChatThread?' chat-thread-body':'' ?>" <?php if($isAdminArea || ($isCustomerArea && !empty($_SESSION['customer_id']))): ?>data-chat-inbox-url="<?=e(APP_URL)?>/index.php?r=<?=$isAdminArea?'admin/chat-unread':'chat/unread'?>"<?php endif; ?>>
@@ -250,7 +253,11 @@ document.addEventListener('DOMContentLoaded', function () {
             <a class="ec-nav-link <?= $route === 'order/menu' ? 'active' : '' ?>" data-nav-section="products" href="<?= APP_URL ?>/index.php?r=order/menu"><?= icon('menu') ?> Menu</a>
             <a class="ec-nav-link <?= in_array($route, ['order/history', 'order/detail'], true) ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=order/history"><?= icon('receipt') ?> Pesanan</a>
             <a class="ec-nav-link <?= in_array($route, ['review/mine', 'review/create'], true) ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=review/mine"><?= icon('star') ?> Ulasan</a>
+<<<<<<< HEAD
             <a class="ec-nav-link <?= str_starts_with($route, 'chat') ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=chat"><?= icon('chat') ?> Chat<span class="ec-nav-dot" data-chat-dot <?=$chatUnread>0?'':'hidden'?> aria-label="<?= $chatUnread ?> pesan baru"></span></a>
+=======
+            <a class="ec-nav-link <?= str_starts_with($route, 'chat') ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=chat"><?= icon('chat') ?> Chat<?php if ($chatUnread > 0): ?><span class="ec-nav-dot" aria-label="<?= $chatUnread ?> pesan baru"></span><?php endif; ?></a>
+>>>>>>> 01e450680330031312bf446accb83fecf92c944b
             <a class="ec-nav-link <?= $route === 'customer/address' ? 'active' : '' ?>" href="<?= APP_URL ?>/index.php?r=customer/address"><?= icon('map-pin') ?> Lokasi</a>
         </nav>
 
